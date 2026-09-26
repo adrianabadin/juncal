@@ -13,10 +13,13 @@ export class InMemoryUserRepository implements UserRepository {
   async findByEmail(email: string): Promise<User | null> {
     return this.users.find((u) => u.email === email) ?? null;
   }
+  async count(): Promise<number> {
+    return this.users.length;
+  }
   async create(data: CreateUserData): Promise<User> {
     const user = User.fromPersistence({
       id: `u${++this.seq}`, email: data.email, passwordHash: data.passwordHash,
-      name: data.name, isActive: false, role: data.role,
+      name: data.name, isActive: data.isActive ?? false, role: data.role,
     });
     this.users.push(user);
     return user;

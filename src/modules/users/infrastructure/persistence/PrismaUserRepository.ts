@@ -15,13 +15,17 @@ export class PrismaUserRepository implements UserRepository {
     return row ? UserMapper.toDomain(row) : null;
   }
 
+  async count(): Promise<number> {
+    return prisma.user.count();
+  }
+
   async create(data: CreateUserData): Promise<User> {
     const row = await prisma.user.create({
       data: {
         email: data.email,
         password: data.passwordHash,
         name: data.name,
-        isActive: false,
+        isActive: data.isActive ?? false,
         role: data.role,
       },
     });

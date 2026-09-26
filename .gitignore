@@ -56,3 +56,18 @@ next-env.d.ts
 
 # graphify local cache
 /graphify-out/
+
+# AI tooling / local caches
+.planning/
+.opencode/
+.atl/
+.superpowers/
+.mcp.json
+
+# local artifacts (probes, screenshots, samples)
+probe-export.mjs
+rrhh-export-sample.xlsx
+motivos-page.png
+specialties-page.png
+project-memory-context.md
+project-memory-context workflow.md

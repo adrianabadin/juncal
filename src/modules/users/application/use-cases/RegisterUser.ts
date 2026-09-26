@@ -19,11 +19,16 @@ export class RegisterUser {
       return err(new DomainError("EMAIL_TAKEN", "El email ya está registrado"));
 
     const passwordHash = await this.hash(input.password);
+    // Bootstrap fallback: with an empty user table the first account becomes
+    // the active COORDINATOR admin. Later sign-ups keep the normal flow
+    // (BASE_PROFESSIONAL, pending activation).
+    const isFirstUser = (await this.repo.count()) === 0;
     const user = await this.repo.create({
       email: input.email.toLowerCase(),
       passwordHash,
       name: input.name,
-      role: Role.BASE_PROFESSIONAL,
+      role: isFirstUser ? Role.COORDINATOR : Role.BASE_PROFESSIONAL,
+      isActive: isFirstUser,
     });
     return ok(user);
   }

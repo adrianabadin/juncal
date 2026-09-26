@@ -4,18 +4,33 @@ import { getCurrentActor } from "@users/presentation/session";
 import { listSpecialtiesAction } from "@specialties/presentation/actions/specialtyActions";
 import { listOpenBySpecialtyAction } from "@shift-replacements/presentation/actions/shiftActions";
 import { listActiveAbsenceReasonsAction } from "@absence-reasons/presentation/actions/absenceReasonActions";
+import { listMySpecialtyIdsAction } from "@users/presentation/actions/userAdminActions";
 import OpenShiftsList from "@shift-replacements/presentation/components/OpenShiftsList";
 import RequestAbsenceButton from "@shift-replacements/presentation/components/RequestAbsenceButton";
+import { filterRequestableSpecialties } from "./filterRequestableSpecialties";
 
 export default async function WorklistPage() {
   const actor = await getCurrentActor();
   if (!actor) redirect("/login");
 
-  const specialtiesResult = await listSpecialtiesAction();
-  const specialties = specialtiesResult.ok ? (specialtiesResult.data ?? []) : [];
+  const [specialtiesResult, reasonsResult, mySpecialtyIdsResult] = await Promise.all([
+    listSpecialtiesAction(),
+    listActiveAbsenceReasonsAction(),
+    listMySpecialtyIdsAction(),
+  ]);
 
-  const reasonsResult = await listActiveAbsenceReasonsAction();
+  const specialties = specialtiesResult.ok ? (specialtiesResult.data ?? []) : [];
   const reasons = reasonsResult.ok ? (reasonsResult.data ?? []) : [];
+  // UI defense: only let the user pick specialties they actually cover. The
+  // server-side `RequestAbsence` use case (HasSpecialty) still rejects
+  // unauthorized specialty IDs, so a tampered submit can't bypass this.
+  const mySpecialtyIds = mySpecialtyIdsResult.ok
+    ? (mySpecialtyIdsResult.data ?? [])
+    : [];
+  const requestableSpecialties = filterRequestableSpecialties(
+    specialties,
+    mySpecialtyIds,
+  );
 
   const openShiftsPerSpecialty = await Promise.all(
     specialties.map(async (s) => {
@@ -40,7 +55,10 @@ export default async function WorklistPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <RequestAbsenceButton specialties={specialties} reasons={reasons} />
+          <RequestAbsenceButton
+            specialties={requestableSpecialties}
+            reasons={reasons}
+          />
           <Link href="/dashboard" className="text-sm text-link hover:underline">
             Volver al inicio
           </Link>

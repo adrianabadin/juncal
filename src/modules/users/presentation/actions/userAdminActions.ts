@@ -191,3 +191,18 @@ export async function getUserSpecialtyIdsAction(
   const ids = await repo.getUserSpecialtyIds(userId);
   return { ok: true, data: ids };
 }
+
+// Returns the current actor's own specialty IDs. Unlike
+// `getUserSpecialtyIdsAction`, this is NOT restricted to coordinators: any
+// authenticated user needs to know which specialties they cover so the
+// "Nueva solicitud" form can scope its specialty selector. The server-side
+// `RequestAbsence` use case still rejects unauthorized specialty IDs at the
+// action boundary — this is the UI half of that defense.
+export async function listMySpecialtyIdsAction(): Promise<ActionResult<string[]>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const repo = new PrismaUserRepository();
+  const ids = await repo.getUserSpecialtyIds(actor.userId);
+  return { ok: true, data: ids };
+}

@@ -6,11 +6,13 @@ export interface CreateUserData {
   passwordHash: string;
   name: string;
   role: Role;
+  isActive?: boolean;
 }
 
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
+  count(): Promise<number>;
   create(data: CreateUserData): Promise<User>;
   activateWithSpecialties(userId: string, specialtyIds: string[]): Promise<User>;
   listInactive(): Promise<User[]>;
