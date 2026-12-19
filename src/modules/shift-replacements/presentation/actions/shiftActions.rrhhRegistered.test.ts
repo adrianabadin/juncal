@@ -53,14 +53,23 @@ describe("countRegisteredReplacementsForRRHHAction", () => {
     getCurrentActor.mockReset();
   });
 
-  it("rejects non-RRHH actors", async () => {
-    getCurrentActor.mockResolvedValue({ userId: "c", role: "COORDINATOR" });
+  it("rejects actors that are neither RRHH nor COORDINATOR", async () => {
+    getCurrentActor.mockResolvedValue({ userId: "p", role: "BASE_PROFESSIONAL" });
     listByState.mockResolvedValue([]);
 
     const result = await countRegisteredReplacementsForRRHHAction(filters);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("No autorizado");
+  });
+
+  it("allows COORDINATOR actors", async () => {
+    getCurrentActor.mockResolvedValue({ userId: "c", role: "COORDINATOR" });
+    listByState.mockResolvedValue([]);
+
+    const result = await countRegisteredReplacementsForRRHHAction(filters);
+
+    expect(result.ok).toBe(true);
   });
 
   it("counts replacements across all states within the date window", async () => {

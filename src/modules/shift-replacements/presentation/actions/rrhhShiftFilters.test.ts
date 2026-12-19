@@ -105,3 +105,24 @@ describe("filterConfirmedShiftsForRRHH", () => {
     expect(result).toEqual([match]);
   });
 });
+
+describe("filterConfirmedShiftsForRRHH — calendar-day boundaries (Argentina, UTC-3)", () => {
+  const day: RrhhReplacementFilters = { start: "2026-12-19", end: "2026-12-19" };
+
+  it("includes a shift that starts on the end date (midday)", () => {
+    const s = shift({ requesterStart: new Date("2026-12-19T14:00:00.000Z") });
+    expect(filterConfirmedShiftsForRRHH([s], day)).toEqual([s]);
+  });
+
+  it("includes a shift at 23:59 local on the end date and excludes 00:00 the next day", () => {
+    const last = shift({ requesterStart: new Date("2026-12-20T02:59:00.000Z") });
+    const next = shift({ requesterStart: new Date("2026-12-20T03:00:00.000Z") });
+    expect(filterConfirmedShiftsForRRHH([last, next], day)).toEqual([last]);
+  });
+
+  it("includes a shift at 00:00 local on the start date and excludes the minute before", () => {
+    const first = shift({ requesterStart: new Date("2026-12-19T03:00:00.000Z") });
+    const prev = shift({ requesterStart: new Date("2026-12-19T02:59:00.000Z") });
+    expect(filterConfirmedShiftsForRRHH([first, prev], day)).toEqual([first]);
+  });
+});

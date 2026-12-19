@@ -25,8 +25,10 @@ function defaultRange(): { start: string; end: string } {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return { start: `${y}-${m}-01`, end: `${y}-${m}-${d}` };
+  // End of the current month (not "today") so approved replacements scheduled
+  // later in the month are listed by default.
+  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, "0");
+  return { start: `${y}-${m}-01`, end: `${y}-${m}-${lastDay}` };
 }
 
 function parseBajoFactura(raw?: string): boolean | undefined {
@@ -76,6 +78,7 @@ export default async function RrhhPage({
       listAbsenceReasonsAction(),
     ]);
 
+  const loadError = shiftsResult.ok ? null : shiftsResult.error;
   const shifts: PostulatedShiftDto[] = shiftsResult.ok
     ? (shiftsResult.data ?? [])
     : [];
@@ -129,6 +132,15 @@ export default async function RrhhPage({
           Volver al inicio
         </Link>
       </div>
+
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          No se pudieron cargar los reemplazos: {loadError}
+        </p>
+      )}
 
       <section className="flex flex-wrap items-end justify-between gap-4">
         <FilterBar

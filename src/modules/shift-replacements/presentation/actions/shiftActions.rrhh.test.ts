@@ -100,7 +100,21 @@ describe("listConfirmedShiftsForRRHHAction", () => {
     reasonFindMany.mockResolvedValue([]);
   });
 
-  it("rejects non-RRHH actors with an authorization error", async () => {
+  it("rejects actors that are neither RRHH nor COORDINATOR", async () => {
+    getCurrentActor.mockResolvedValue({
+      userId: "prof",
+      role: "BASE_PROFESSIONAL",
+      isActive: true,
+    });
+    listByState.mockResolvedValue([confirmedRow()]);
+
+    const result = await listConfirmedShiftsForRRHHAction(filters);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe("No autorizado");
+  });
+
+  it("allows COORDINATOR actors (read-only access to the RRHH panel)", async () => {
     getCurrentActor.mockResolvedValue({
       userId: "coord",
       role: "COORDINATOR",
@@ -110,8 +124,7 @@ describe("listConfirmedShiftsForRRHHAction", () => {
 
     const result = await listConfirmedShiftsForRRHHAction(filters);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("No autorizado");
+    expect(result.ok).toBe(true);
   });
 
   it("rejects unauthenticated actors", async () => {

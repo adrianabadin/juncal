@@ -520,7 +520,8 @@ export async function listConfirmedShiftsForRRHHAction(
 ): Promise<ActionResult<PostulatedShiftDto[]>> {
   const actor = await getCurrentActor();
   if (!actor) return { ok: false, error: "No autenticado" };
-  if (actor.role !== Role.RRHH) return { ok: false, error: "No autorizado" };
+  if (actor.role !== Role.RRHH && actor.role !== Role.COORDINATOR)
+    return { ok: false, error: "No autorizado" };
 
   const startDate = new Date(filters.start);
   const endDate = new Date(filters.end);
@@ -572,7 +573,8 @@ export async function countRegisteredReplacementsForRRHHAction(
 ): Promise<ActionResult<number>> {
   const actor = await getCurrentActor();
   if (!actor) return { ok: false, error: "No autenticado" };
-  if (actor.role !== Role.RRHH) return { ok: false, error: "No autorizado" };
+  if (actor.role !== Role.RRHH && actor.role !== Role.COORDINATOR)
+    return { ok: false, error: "No autorizado" };
 
   const startDate = new Date(filters.start);
   const endDate = new Date(filters.end);
