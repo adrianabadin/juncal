@@ -8,6 +8,7 @@ import {
   getUserForEditAction,
 } from "@users/presentation/actions/userAdminActions";
 import ProfileForm from "@users/presentation/components/ProfileForm";
+import AccountStatusActions from "@users/presentation/components/AccountStatusActions";
 import Card from "@shared/presentation/ui/Card";
 
 export default async function EditUserPage({ params }: { params: Promise<{ id: string }> }) {
@@ -41,6 +42,12 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
           onSubmit={save}
         />
       </Card>
+      <AccountStatusActions
+        userId={user.id}
+        userName={user.name}
+        isDeactivated={user.isDeactivated}
+        redirectAfterDelete="/users"
+      />
     </div>
   );
 }

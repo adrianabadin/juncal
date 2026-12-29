@@ -21,6 +21,9 @@ export class ActivateUserWithSpecialties {
     const user = await this.repo.findById(cmd.userId);
     if (!user) return err(new DomainError("USER_NOT_FOUND", "Usuario inexistente"));
 
+    if (user.isDeactivated)
+      return err(new DomainError("USER_DEACTIVATED", "El usuario está dado de baja: reactivalo primero"));
+
     const updated = await this.repo.activateWithSpecialties(cmd.userId, cmd.specialtyIds);
     return ok(updated);
   }

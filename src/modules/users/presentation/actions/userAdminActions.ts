@@ -12,6 +12,9 @@ import { ActivateUserWithSpecialties } from "@users/application/use-cases/Activa
 import { ChangeUserRole } from "@users/application/use-cases/ChangeUserRole";
 import { UpdateUserSpecialties } from "@users/application/use-cases/UpdateUserSpecialties";
 import { UpdateProfile } from "@users/application/use-cases/UpdateProfile";
+import { DeactivateUser } from "@users/application/use-cases/DeactivateUser";
+import { ReactivateUser } from "@users/application/use-cases/ReactivateUser";
+import { DeleteUser } from "@users/application/use-cases/DeleteUser";
 import { PrismaUserRepository } from "@users/infrastructure/persistence/PrismaUserRepository";
 import { getCurrentActor } from "@users/presentation/session";
 
@@ -255,4 +258,56 @@ export async function adminUpdateProfileAction(input: unknown): Promise<ActionRe
 
   if (!result.isOk) return { ok: false, error: result.error.message };
   return { ok: true };
+}
+
+/** Actor + userId validados para baja, reactivación y borrado. */
+async function accountCommand(userId: unknown) {
+  const actor = await getCurrentActor();
+  if (!actor) return { error: "No autenticado" } as const;
+  if (actor.role !== Role.COORDINATOR) return { error: "Acceso denegado" } as const;
+  if (typeof userId !== "string" || userId.length === 0)
+    return { error: "Usuario inválido" } as const;
+  return { cmd: { actorId: actor.userId, actorIsCoordinator: true, userId } } as const;
+}
+
+export async function deactivateUserAction(
+  userId: unknown,
+): Promise<ActionResult<{ futureCoverages: number }>> {
+  const input = await accountCommand(userId);
+  if ("error" in input) return { ok: false, error: input.error! };
+  const result = await new DeactivateUser(new PrismaUserRepository()).execute({
+    ...input.cmd,
+    now: new Date(),
+  });
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true, data: result.value };
+}
+
+export async function reactivateUserAction(userId: unknown): Promise<ActionResult> {
+  const input = await accountCommand(userId);
+  if ("error" in input) return { ok: false, error: input.error! };
+  const result = await new ReactivateUser(new PrismaUserRepository()).execute(input.cmd);
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true };
+}
+
+export async function deleteUserAction(
+  userId: unknown,
+): Promise<{ ok: true } | { ok: false; error: string; hasHistory?: boolean }> {
+  const input = await accountCommand(userId);
+  if ("error" in input) return { ok: false, error: input.error! };
+  const result = await new DeleteUser(new PrismaUserRepository()).execute(input.cmd);
+  if (!result.isOk) {
+    return { ok: false, error: result.error.message, hasHistory: result.error.code === "HAS_HISTORY" };
+  }
+  return { ok: true };
+}
+
+export async function listDeactivatedUsersAction(): Promise<ActionResult<InactiveUserDto[]>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+  if (actor.role !== Role.COORDINATOR) return { ok: false, error: "Acceso denegado" };
+
+  const users = await new PrismaUserRepository().listDeactivated();
+  return { ok: true, data: users.map((u) => ({ id: u.id, email: u.email, name: u.name })) };
 }
