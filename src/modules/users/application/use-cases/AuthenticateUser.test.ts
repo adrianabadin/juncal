@@ -60,3 +60,17 @@ describe("AuthenticateUser", () => {
     }
   });
 });
+
+describe("AuthenticateUser – cuentas dadas de baja", () => {
+  it("rechaza con INVALID_CREDENTIALS aunque la contraseña sea correcta", async () => {
+    const repo = new InMemoryUserRepository();
+    const u = await repo.create({
+      email: "baja@s.com", passwordHash: "hash:secret12", name: "Baja", role: Role.BASE_PROFESSIONAL,
+    });
+    await repo.deactivate(u.id, new Date());
+    const uc = new AuthenticateUser(repo, async (plain, hash) => `hash:${plain}` === hash);
+    const r = await uc.execute({ email: "baja@s.com", password: "secret12" });
+    expect(r.isOk).toBe(false);
+    if (!r.isOk) expect(r.error.code).toBe("INVALID_CREDENTIALS");
+  });
+});

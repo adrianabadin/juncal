@@ -2,11 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { Role } from "@users/domain/enums/Role";
 import { PrismaUserRepository } from "@users/infrastructure/persistence/PrismaUserRepository";
+import { signSession, verifySession } from "@users/presentation/sessionToken";
 
 const COOKIE_NAME = "juncal_session";
-
-// TODO: sign/encrypt the session cookie before production
-// Storing raw userId is acceptable for this dev iteration only.
+const MAX_AGE_SECONDS = 60 * 60 * 8; // 8-hour shift
 
 export interface Actor {
   userId: string;
@@ -16,13 +15,15 @@ export interface Actor {
 }
 
 export async function createSession(userId: string): Promise<void> {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("Falta la variable de entorno SESSION_SECRET");
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, userId, {
+  cookieStore.set(COOKIE_NAME, signSession(userId, secret, Date.now() + MAX_AGE_SECONDS * 1000), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 8, // 8-hour shift
+    maxAge: MAX_AGE_SECONDS,
   });
 }
 
@@ -36,9 +37,12 @@ export async function getCurrentActor(): Promise<Actor | null> {
   const cookie = cookieStore.get(COOKIE_NAME);
   if (!cookie) return null;
 
+  const userId = verifySession(cookie.value, process.env.SESSION_SECRET ?? "", Date.now());
+  if (!userId) return null;
+
   const repo = new PrismaUserRepository();
-  const user = await repo.findById(cookie.value);
-  if (!user) return null;
+  const user = await repo.findById(userId);
+  if (!user || user.isDeactivated) return null;
 
   return {
     userId: user.id,

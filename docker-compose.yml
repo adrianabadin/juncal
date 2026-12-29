@@ -15,6 +15,12 @@ services:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       NEXT_TELEMETRY_DISABLED: "1"
+      # Se toman del .env del host (junto a este archivo).
+      SESSION_SECRET: "${SESSION_SECRET}"
+      EMAIL_FROM: "${EMAIL_FROM}"
+      RESEND_API_KEY: "${RESEND_API_KEY}"
+      NEXT_PUBLIC_APP_URL: "${NEXT_PUBLIC_APP_URL}"
+      CRON_SECRET: "${CRON_SECRET}"
     volumes:
       - juncal-data:/app/prisma/data
       - ./uploads:/app/uploads
