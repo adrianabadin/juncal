@@ -52,7 +52,9 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async listInactive(): Promise<User[]> {
-    const rows = await prisma.user.findMany({ where: { isActive: false } });
+    const rows = await prisma.user.findMany({
+      where: { isActive: false, deactivatedAt: null },
+    });
     return rows.map(UserMapper.toDomain);
   }
 
@@ -117,5 +119,59 @@ export class PrismaUserRepository implements UserRepository {
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     await prisma.user.update({ where: { id: userId }, data: { password: passwordHash } });
+  }
+
+  async updateProfile(userId: string, data: { name: string; email: string }): Promise<User> {
+    const row = await prisma.user.update({ where: { id: userId }, data });
+    return UserMapper.toDomain(row);
+  }
+
+  async deactivate(userId: string, at: Date): Promise<User> {
+    const row = await prisma.user.update({
+      where: { id: userId },
+      data: { isActive: false, deactivatedAt: at },
+    });
+    return UserMapper.toDomain(row);
+  }
+
+  async reactivate(userId: string, isActive: boolean): Promise<User> {
+    const row = await prisma.user.update({
+      where: { id: userId },
+      data: { isActive, deactivatedAt: null },
+    });
+    return UserMapper.toDomain(row);
+  }
+
+  async delete(userId: string): Promise<void> {
+    await prisma.user.delete({ where: { id: userId } });
+  }
+
+  async hasHistory(userId: string): Promise<boolean> {
+    const [shifts, coverages] = await Promise.all([
+      prisma.shiftReplacement.count({
+        where: { OR: [{ requesterId: userId }, { resolvedById: userId }] },
+      }),
+      prisma.shiftCoverage.count({ where: { applicantId: userId } }),
+    ]);
+    return shifts + coverages > 0;
+  }
+
+  async countFutureCoverages(userId: string, now: Date): Promise<number> {
+    return prisma.shiftCoverage.count({ where: { applicantId: userId, start: { gt: now } } });
+  }
+
+  async listDeactivated(): Promise<User[]> {
+    const rows = await prisma.user.findMany({
+      where: { deactivatedAt: { not: null } },
+      orderBy: { name: "asc" },
+    });
+    return rows.map(UserMapper.toDomain);
+  }
+
+  async invalidatePasswordResetTokens(userId: string): Promise<void> {
+    await prisma.passwordResetToken.updateMany({
+      where: { userId, used: false },
+      data: { used: true },
+    });
   }
 }

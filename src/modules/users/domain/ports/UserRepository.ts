@@ -25,4 +25,13 @@ export interface UserRepository {
   findPasswordResetToken(token: string): Promise<{ userId: string; expiresAt: Date; used: boolean } | null>;
   markPasswordResetTokenUsed(token: string): Promise<void>;
   updatePassword(userId: string, passwordHash: string): Promise<void>;
+  updateProfile(userId: string, data: { name: string; email: string }): Promise<User>;
+  deactivate(userId: string, at: Date): Promise<User>;
+  reactivate(userId: string, isActive: boolean): Promise<User>;
+  delete(userId: string): Promise<void>;
+  /** Solicitudes propias, coberturas o solicitudes resueltas. */
+  hasHistory(userId: string): Promise<boolean>;
+  countFutureCoverages(userId: string, now: Date): Promise<number>;
+  listDeactivated(): Promise<User[]>;
+  invalidatePasswordResetTokens(userId: string): Promise<void>;
 }

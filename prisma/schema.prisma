@@ -17,6 +17,7 @@ model User {
   password  String
   name      String
   isActive  Boolean  @default(false)
+  deactivatedAt DateTime?
   role      String   @default("BASE_PROFESSIONAL")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

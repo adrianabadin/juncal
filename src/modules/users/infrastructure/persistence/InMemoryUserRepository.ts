@@ -6,6 +6,24 @@ export class InMemoryUserRepository implements UserRepository {
   private users: User[] = [];
   private specialtiesByUser = new Map<string, string[]>();
   private seq = 0;
+  private history = new Map<string, { hasHistory?: boolean; futureCoverages?: number }>();
+  private tokens = new Map<string, { userId: string; expiresAt: Date; used: boolean }>();
+
+  /** Solo para pruebas: simula guardias y coberturas asociadas. */
+  seedHistory(userId: string, data: { hasHistory?: boolean; futureCoverages?: number }): void {
+    this.history.set(userId, data);
+  }
+
+  private replace(userId: string, changes: Partial<Parameters<typeof User.fromPersistence>[0]>): User {
+    const i = this.users.findIndex((u) => u.id === userId);
+    if (i < 0) throw new Error("not found");
+    const u = this.users[i];
+    this.users[i] = User.fromPersistence({
+      id: u.id, email: u.email, name: u.name, passwordHash: u.passwordHash,
+      isActive: u.isActive, role: u.role, deactivatedAt: u.deactivatedAt, ...changes,
+    });
+    return this.users[i];
+  }
 
   async findById(id: string): Promise<User | null> {
     return this.users.find((u) => u.id === id) ?? null;
@@ -32,7 +50,7 @@ export class InMemoryUserRepository implements UserRepository {
     return u;
   }
   async listInactive(): Promise<User[]> {
-    return this.users.filter((u) => !u.isActive);
+    return this.users.filter((u) => !u.isActive && !u.isDeactivated);
   }
   async listActive(): Promise<User[]> {
     return this.users.filter((u) => u.isActive);
@@ -58,18 +76,52 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async createPasswordResetToken(data: { token: string; userId: string; expiresAt: Date }): Promise<void> {
-    // no-op for in-memory tests
+    this.tokens.set(data.token, { userId: data.userId, expiresAt: data.expiresAt, used: false });
   }
 
   async findPasswordResetToken(token: string): Promise<{ userId: string; expiresAt: Date; used: boolean } | null> {
-    return null;
+    return this.tokens.get(token) ?? null;
   }
 
   async markPasswordResetTokenUsed(token: string): Promise<void> {
-    // no-op for in-memory tests
+    const t = this.tokens.get(token);
+    if (t) t.used = true;
   }
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
-    // no-op for in-memory tests
+    this.replace(userId, { passwordHash });
+  }
+
+  async updateProfile(userId: string, data: { name: string; email: string }): Promise<User> {
+    return this.replace(userId, data);
+  }
+
+  async deactivate(userId: string, at: Date): Promise<User> {
+    return this.replace(userId, { isActive: false, deactivatedAt: at });
+  }
+
+  async reactivate(userId: string, isActive: boolean): Promise<User> {
+    return this.replace(userId, { isActive, deactivatedAt: null });
+  }
+
+  async delete(userId: string): Promise<void> {
+    this.users = this.users.filter((u) => u.id !== userId);
+    this.specialtiesByUser.delete(userId);
+  }
+
+  async hasHistory(userId: string): Promise<boolean> {
+    return this.history.get(userId)?.hasHistory ?? false;
+  }
+
+  async countFutureCoverages(userId: string): Promise<number> {
+    return this.history.get(userId)?.futureCoverages ?? 0;
+  }
+
+  async listDeactivated(): Promise<User[]> {
+    return this.users.filter((u) => u.isDeactivated);
+  }
+
+  async invalidatePasswordResetTokens(userId: string): Promise<void> {
+    for (const t of this.tokens.values()) if (t.userId === userId) t.used = true;
   }
 }

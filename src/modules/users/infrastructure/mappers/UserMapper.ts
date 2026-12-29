@@ -12,6 +12,7 @@ export class UserMapper {
       name: row.name,
       isActive: row.isActive,
       role,
+      deactivatedAt: row.deactivatedAt,
     });
   }
 }

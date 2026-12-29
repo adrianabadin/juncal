@@ -95,3 +95,30 @@ describe("PrismaUserRepository – integration", () => {
     expect(ids).not.toContain(createdUserId);
   });
 });
+
+describe("PrismaUserRepository – baja e historial", () => {
+  it("hasHistory es true cuando el usuario solo resolvió solicitudes", async () => {
+    const stamp = Date.now();
+    const requester = await userRepo.create({
+      email: `req-${stamp}@integration.test`, passwordHash: "h", name: "Req", role: Role.BASE_PROFESSIONAL,
+    });
+    const resolver = await userRepo.create({
+      email: `res-${stamp}@integration.test`, passwordHash: "h", name: "Res", role: Role.COORDINATOR,
+    });
+    const specialty = await specialtyRepo.create({ name: `Hist-${stamp}`, description: null });
+    const date = new Date();
+    const shift = await prisma.shiftReplacement.create({
+      data: {
+        date, requesterStart: date, requesterEnd: date, moduleHours: 12,
+        requesterId: requester.id, resolvedById: resolver.id, specialtyId: specialty.id,
+      },
+    });
+    try {
+      expect(await userRepo.hasHistory(resolver.id)).toBe(true);
+    } finally {
+      await prisma.shiftReplacement.delete({ where: { id: shift.id } });
+      await prisma.user.deleteMany({ where: { id: { in: [requester.id, resolver.id] } } });
+      await prisma.specialty.delete({ where: { id: specialty.id } });
+    }
+  });
+});

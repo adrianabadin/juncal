@@ -7,6 +7,7 @@ interface UserProps {
   name: string;
   isActive: boolean;
   role: Role;
+  deactivatedAt?: Date | null;
 }
 
 export class User {
@@ -21,6 +22,8 @@ export class User {
   get name(): string { return this.props.name; }
   get role(): Role { return this.props.role; }
   get isActive(): boolean { return this.props.isActive; }
+  get deactivatedAt(): Date | null { return this.props.deactivatedAt ?? null; }
+  get isDeactivated(): boolean { return this.deactivatedAt !== null; }
   get passwordHash(): string { return this.props.passwordHash; }
 
   activate(): void { this.props.isActive = true; }
