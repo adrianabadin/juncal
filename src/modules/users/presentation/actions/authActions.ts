@@ -8,6 +8,7 @@ import {
   changePasswordSchema,
   updateProfileSchema,
 } from "@users/domain/schemas/user.schema";
+import { buildResetUrl } from "@/modules/emails/resetUrl";
 import { UpdateProfile } from "@users/application/use-cases/UpdateProfile";
 import { RegisterUser } from "@users/application/use-cases/RegisterUser";
 import { AuthenticateUser } from "@users/application/use-cases/AuthenticateUser";
@@ -69,11 +70,18 @@ export async function forgotPasswordAction(
   if (!result.isOk) return { ok: false, error: result.error.message };
 
   if (result.value.token) {
-    const { sendForgotPasswordEmail } = await import("@/modules/emails/sendEmail");
-    const user = await repo.findByEmail(email);
-    if (user) {
-      const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password?token=${result.value.token}`;
-      await sendForgotPasswordEmail(email, user.name, resetUrl);
+    // La respuesta es la misma exista o no el email, aun si el envío falla.
+    try {
+      const { sendForgotPasswordEmail } = await import("@/modules/emails/sendEmail");
+      const user = await repo.findByEmail(email.toLowerCase());
+      if (user) {
+        // Clave en variable: Next fija `process.env.NEXT_PUBLIC_*` literal al compilar.
+        const urlKey = "NEXT_PUBLIC_APP_URL";
+        const resetUrl = buildResetUrl(process.env[urlKey] ?? "", result.value.token);
+        await sendForgotPasswordEmail(user.email, user.name, resetUrl);
+      }
+    } catch (e) {
+      console.error("No se pudo enviar el correo de recuperación:", e);
     }
   }
 

@@ -157,7 +157,11 @@ export default async function UsersPage() {
           Asigná el rol Coordinador a otros profesionales para que también
           puedan gestionar.
         </p>
-        <RoleManager initialUsers={activeUsers} currentUserId={actor.userId} />
+        <RoleManager
+          key={activeUsers.map((u) => `${u.id}:${u.name}:${u.email}`).join("|")}
+          initialUsers={activeUsers}
+          currentUserId={actor.userId}
+        />
       </section>
     </div>
   );

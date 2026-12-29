@@ -11,6 +11,9 @@ export class ResetPassword {
   ) {}
 
   async execute(token: string, newPassword: string): Promise<Result<void, DomainError>> {
+    if (newPassword.length < 8)
+      return err(new DomainError("WEAK_PASSWORD", "Mínimo 8 caracteres"));
+
     const tokenData = await this.repo.findPasswordResetToken(token);
     if (!tokenData) return err(new DomainError("INVALID_TOKEN", "Token inválido o expirado"));
     if (tokenData.used) return err(new DomainError("TOKEN_USED", "Este token ya fue utilizado"));
