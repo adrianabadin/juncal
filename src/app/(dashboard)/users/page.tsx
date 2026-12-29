@@ -56,11 +56,16 @@ export default async function UsersPage() {
             {inactiveUsers.map((user) => (
               <Card key={user.id}>
                 <div className="flex flex-col gap-4">
-                  <div>
-                    <p className="font-medium text-slate-900">{user.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {user.email}
-                    </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900">{user.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </div>
+                    <Link href={`/users/${user.id}`} className="text-sm text-link hover:underline">
+                      Editar
+                    </Link>
                   </div>
                   <ActivateUserForm
                     userId={user.id}
@@ -89,11 +94,16 @@ export default async function UsersPage() {
             {activeUsers.map((user) => (
               <Card key={user.id}>
                 <div className="flex flex-col gap-3">
-                  <div>
-                    <p className="font-medium text-slate-900">{user.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {user.email}
-                    </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900">{user.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </div>
+                    <Link href={`/users/${user.id}`} className="text-sm text-link hover:underline">
+                      Editar
+                    </Link>
                   </div>
                   <EditSpecialtiesForm
                     userId={user.id}

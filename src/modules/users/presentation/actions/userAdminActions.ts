@@ -5,11 +5,13 @@ import {
   activateUserSchema,
   changeUserRoleSchema,
   updateSpecialtiesSchema,
+  adminUpdateProfileSchema,
 } from "@users/domain/schemas/user.schema";
 import { Role } from "@users/domain/enums/Role";
 import { ActivateUserWithSpecialties } from "@users/application/use-cases/ActivateUserWithSpecialties";
 import { ChangeUserRole } from "@users/application/use-cases/ChangeUserRole";
 import { UpdateUserSpecialties } from "@users/application/use-cases/UpdateUserSpecialties";
+import { UpdateProfile } from "@users/application/use-cases/UpdateProfile";
 import { PrismaUserRepository } from "@users/infrastructure/persistence/PrismaUserRepository";
 import { getCurrentActor } from "@users/presentation/session";
 
@@ -205,4 +207,52 @@ export async function listMySpecialtyIdsAction(): Promise<ActionResult<string[]>
   const repo = new PrismaUserRepository();
   const ids = await repo.getUserSpecialtyIds(actor.userId);
   return { ok: true, data: ids };
+}
+
+export interface EditableUserDto {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  isDeactivated: boolean;
+}
+
+export async function getUserForEditAction(
+  userId: unknown,
+): Promise<ActionResult<EditableUserDto>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+  if (actor.role !== Role.COORDINATOR) return { ok: false, error: "Acceso denegado" };
+  if (typeof userId !== "string" || userId.length === 0)
+    return { ok: false, error: "Usuario inválido" };
+
+  const u = await new PrismaUserRepository().findById(userId);
+  if (!u) return { ok: false, error: "Usuario inexistente" };
+  return {
+    ok: true,
+    data: { id: u.id, name: u.name, email: u.email, isActive: u.isActive, isDeactivated: u.isDeactivated },
+  };
+}
+
+export async function adminUpdateProfileAction(input: unknown): Promise<ActionResult> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+  if (actor.role !== Role.COORDINATOR) return { ok: false, error: "Acceso denegado" };
+
+  const parsed = adminUpdateProfileSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  // El coordinador nunca toca contraseñas: el verificador no se usa para editar a otros,
+  // y para su propio email debe ir por "Mi perfil".
+  const uc = new UpdateProfile(new PrismaUserRepository(), async () => false);
+  const result = await uc.execute({
+    ...parsed.data,
+    actorId: actor.userId,
+    actorIsCoordinator: true,
+  });
+
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true };
 }
