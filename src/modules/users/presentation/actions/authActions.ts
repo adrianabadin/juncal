@@ -2,7 +2,13 @@
 
 import argon2 from "argon2";
 import { ActionResult } from "@shared/presentation/ActionResult";
-import { registerUserSchema, loginSchema } from "@users/domain/schemas/user.schema";
+import {
+  registerUserSchema,
+  loginSchema,
+  changePasswordSchema,
+  updateProfileSchema,
+} from "@users/domain/schemas/user.schema";
+import { UpdateProfile } from "@users/application/use-cases/UpdateProfile";
 import { RegisterUser } from "@users/application/use-cases/RegisterUser";
 import { AuthenticateUser } from "@users/application/use-cases/AuthenticateUser";
 import { PrismaUserRepository } from "@users/infrastructure/persistence/PrismaUserRepository";
@@ -86,12 +92,14 @@ export async function resetPasswordAction(
   return { ok: true };
 }
 
-export async function changePasswordAction(
-  currentPassword: string,
-  newPassword: string,
-): Promise<ActionResult<void>> {
+export async function changePasswordAction(input: unknown): Promise<ActionResult> {
   const actor = await getCurrentActor();
   if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = changePasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
 
   const repo = new PrismaUserRepository();
   const uc = new ChangePassword(
@@ -99,7 +107,28 @@ export async function changePasswordAction(
     (hash, plain) => argon2.verify(hash, plain),
     (plain) => argon2.hash(plain),
   );
-  const result = await uc.execute(actor.userId, currentPassword, newPassword);
+  const result = await uc.execute(actor.userId, parsed.data.currentPassword, parsed.data.newPassword);
+
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true };
+}
+
+export async function updateMyProfileAction(input: unknown): Promise<ActionResult> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = updateProfileSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const uc = new UpdateProfile(new PrismaUserRepository(), (hash, plain) => argon2.verify(hash, plain));
+  const result = await uc.execute({
+    ...parsed.data,
+    actorId: actor.userId,
+    actorIsCoordinator: false,
+    userId: actor.userId,
+  });
 
   if (!result.isOk) return { ok: false, error: result.error.message };
   return { ok: true };

@@ -64,10 +64,15 @@ export default function AppHeader({
 
           <div className="hidden h-8 w-px bg-white/20 md:block" />
 
-          <div className="hidden text-right md:block">
+          <Link
+            href="/profile"
+            aria-label="Mi perfil"
+            title="Mi perfil"
+            className="rounded-md px-2 py-1 text-right hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
             <p className="text-xs font-medium leading-tight text-white">{name}</p>
             <p className="text-xs leading-tight text-white/70">{roleLabel}</p>
-          </div>
+          </Link>
 
           <LogoutButton />
         </div>

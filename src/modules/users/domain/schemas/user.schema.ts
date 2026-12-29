@@ -30,3 +30,26 @@ export const updateSpecialtiesSchema = z.object({
   specialtyIds: z.array(z.string().min(1)),
 });
 export type UpdateSpecialtiesInput = z.infer<typeof updateSpecialtiesSchema>;
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(2, "Mínimo 2 caracteres"),
+  email: z.string().email("Email inválido"),
+  currentPassword: z.string().optional(),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const adminUpdateProfileSchema = updateProfileSchema
+  .omit({ currentPassword: true })
+  .extend({ userId: z.string().min(1) });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Ingresá tu contraseña actual"),
+    newPassword: z.string().min(8, "Mínimo 8 caracteres"),
+    confirm: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirm, {
+    message: "Las contraseñas no coinciden",
+    path: ["confirm"],
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

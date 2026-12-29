@@ -2,6 +2,7 @@ import { prisma } from "@shared/infrastructure/prisma/client";
 import { User } from "@users/domain/entities/User";
 import { Role } from "@users/domain/enums/Role";
 import { CreateUserData, UserRepository } from "@users/domain/ports/UserRepository";
+import { DomainError } from "@shared/domain/DomainError";
 import { UserMapper } from "@users/infrastructure/mappers/UserMapper";
 
 export class PrismaUserRepository implements UserRepository {
@@ -122,8 +123,16 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async updateProfile(userId: string, data: { name: string; email: string }): Promise<User> {
-    const row = await prisma.user.update({ where: { id: userId }, data });
-    return UserMapper.toDomain(row);
+    try {
+      const row = await prisma.user.update({ where: { id: userId }, data });
+      return UserMapper.toDomain(row);
+    } catch (e) {
+      // Otro usuario tomó el email entre la verificación y el guardado.
+      if ((e as { code?: string }).code === "P2002") {
+        throw new DomainError("EMAIL_TAKEN", "El email ya está registrado");
+      }
+      throw e;
+    }
   }
 
   async deactivate(userId: string, at: Date): Promise<User> {
