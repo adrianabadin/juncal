@@ -186,7 +186,7 @@ describe("CreateCompulsoryReplacement — motivo persistence", () => {
 
   it("persists absenceReasonId for a standard reason", async () => {
     const vacaciones = await reasons.create({ name: "Vacaciones", isDefault: true });
-    const uc = new CreateCompulsoryReplacement(repo, reasons);
+    const uc = new CreateCompulsoryReplacement(repo, reasons, async () => false);
 
     const r = await uc.execute({
       actorIsCoordinator: true, coordinatorId: "coord", specialtyId: "s1",
@@ -206,7 +206,7 @@ describe("CreateCompulsoryReplacement — motivo persistence", () => {
 
   it("accepts a custom non-Otros reason without observation", async () => {
     const curso = await reasons.create({ name: "Curso", isDefault: false });
-    const uc = new CreateCompulsoryReplacement(repo, reasons);
+    const uc = new CreateCompulsoryReplacement(repo, reasons, async () => false);
 
     const r = await uc.execute({
       actorIsCoordinator: true, coordinatorId: "coord", specialtyId: "s1",
@@ -225,7 +225,7 @@ describe("CreateCompulsoryReplacement — motivo persistence", () => {
 
   it("rejects Otros without observation", async () => {
     const otros = await reasons.create({ name: "Otros", isDefault: false });
-    const uc = new CreateCompulsoryReplacement(repo, reasons);
+    const uc = new CreateCompulsoryReplacement(repo, reasons, async () => false);
 
     const r = await uc.execute({
       actorIsCoordinator: true, coordinatorId: "coord", specialtyId: "s1",
@@ -241,7 +241,7 @@ describe("CreateCompulsoryReplacement — motivo persistence", () => {
 
   it("accepts Otros with observation", async () => {
     const otros = await reasons.create({ name: "Otros", isDefault: false });
-    const uc = new CreateCompulsoryReplacement(repo, reasons);
+    const uc = new CreateCompulsoryReplacement(repo, reasons, async () => false);
 
     const r = await uc.execute({
       actorIsCoordinator: true, coordinatorId: "coord", specialtyId: "s1",
@@ -262,7 +262,7 @@ describe("CreateCompulsoryReplacement — motivo persistence", () => {
     const curso = await reasons.create({ name: "Curso" });
     curso.deactivate();
     await reasons.save(curso);
-    const uc = new CreateCompulsoryReplacement(repo, reasons);
+    const uc = new CreateCompulsoryReplacement(repo, reasons, async () => false);
 
     const r = await uc.execute({
       actorIsCoordinator: true, coordinatorId: "coord", specialtyId: "s1",

@@ -98,9 +98,8 @@ export class ResolveRequest {
       const { prisma } = await import("@/shared/infrastructure/prisma/client");
 
       const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
-      const users = userIds.length > 0
-        ? await prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, name: true, email: true } })
-        : [];
+      const { prismaMailRecipients } = await import("@users/infrastructure/persistence/prismaUserStatus");
+      const users = await prismaMailRecipients(userIds);
       const userById = new Map(users.map((u) => [u.id, u]));
       const specialty = await prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } });
 

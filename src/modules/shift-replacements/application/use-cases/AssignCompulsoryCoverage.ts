@@ -12,10 +12,15 @@ export interface AssignCompulsoryCoverageCommand {
   end: Date;
 }
 
+type IsDeactivated = (userId: string) => Promise<boolean>;
+
 // El coordinador cubre compulsivamente un tramo (típicamente el que falta) de
 // una solicitud abierta.
 export class AssignCompulsoryCoverage {
-  constructor(private readonly repo: ShiftReplacementRepository) {}
+  constructor(
+    private readonly repo: ShiftReplacementRepository,
+    private readonly isDeactivated: IsDeactivated,
+  ) {}
 
   async execute(
     cmd: AssignCompulsoryCoverageCommand,
@@ -28,6 +33,9 @@ export class AssignCompulsoryCoverage {
       return err(
         new DomainError("INVALID_WINDOW", "La salida debe ser posterior a la entrada"),
       );
+
+    if (await this.isDeactivated(cmd.applicantId))
+      return err(new DomainError("USER_DEACTIVATED", "El profesional está dado de baja"));
 
     const shift = await this.repo.findById(cmd.shiftId);
     if (!shift)

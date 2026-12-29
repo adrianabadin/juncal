@@ -32,11 +32,12 @@ describe("baja, reactivación y borrado", () => {
     expect(errorCode(await new DeactivateUser(repo).execute({ ...self, now: new Date() }))).toBe("CANNOT_REMOVE_SELF");
     expect(errorCode(await new DeleteUser(repo).execute(self))).toBe("CANNOT_REMOVE_SELF");
   });
-  it("la baja desactiva, informa coberturas futuras e invalida enlaces", async () => {
-    repo.seedHistory(cmd.userId, { hasHistory: true, futureCoverages: 2 });
+  it("la baja desactiva, detalla las coberturas futuras e invalida enlaces", async () => {
+    const pending = [{ start: new Date("2030-01-01"), end: new Date("2030-01-02"), specialty: "Clínica" }];
+    repo.seedHistory(cmd.userId, { hasHistory: true, futureCoverages: pending });
     await repo.createPasswordResetToken({ token: "t", userId: cmd.userId, expiresAt: new Date(Date.now() + 1000) });
     const r = await new DeactivateUser(repo).execute({ ...cmd, now: new Date() });
-    expect(r.isOk && r.value.futureCoverages).toBe(2);
+    expect(r.isOk && r.value.futureCoverages).toEqual(pending);
     expect((await repo.findById(cmd.userId))?.isActive).toBe(false);
     expect((await repo.findById(cmd.userId))?.isDeactivated).toBe(true);
     expect((await repo.findPasswordResetToken("t"))?.used).toBe(true);

@@ -126,7 +126,7 @@ describe("Shift lifecycle (coverage model)", () => {
     });
     if (!created.isOk) return;
 
-    const cov = await new AssignCompulsoryCoverage(repo).execute({
+    const cov = await new AssignCompulsoryCoverage(repo, async () => false).execute({
       actorIsCoordinator: true, shiftId: created.value.id,
       applicantId: "app2", start: covStart, end: covEnd,
     });
@@ -204,7 +204,7 @@ describe("Shift lifecycle (coverage model)", () => {
       absenceReasonId: motivoId, observation: null, bajoFactura: false,
     });
     if (!created.isOk) return;
-    const cov = await new AssignCompulsoryCoverage(repo).execute({
+    const cov = await new AssignCompulsoryCoverage(repo, async () => false).execute({
       actorIsCoordinator: false, shiftId: created.value.id,
       applicantId: "app", start: covStart, end: covEnd,
     });

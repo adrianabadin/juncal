@@ -15,6 +15,7 @@ import { UpdateProfile } from "@users/application/use-cases/UpdateProfile";
 import { DeactivateUser } from "@users/application/use-cases/DeactivateUser";
 import { ReactivateUser } from "@users/application/use-cases/ReactivateUser";
 import { DeleteUser } from "@users/application/use-cases/DeleteUser";
+import { FutureCoverage } from "@users/domain/ports/UserRepository";
 import { PrismaUserRepository } from "@users/infrastructure/persistence/PrismaUserRepository";
 import { getCurrentActor } from "@users/presentation/session";
 
@@ -272,7 +273,7 @@ async function accountCommand(userId: unknown) {
 
 export async function deactivateUserAction(
   userId: unknown,
-): Promise<ActionResult<{ futureCoverages: number }>> {
+): Promise<ActionResult<{ futureCoverages: FutureCoverage[] }>> {
   const input = await accountCommand(userId);
   if ("error" in input) return { ok: false, error: input.error! };
   const result = await new DeactivateUser(new PrismaUserRepository()).execute({

@@ -9,6 +9,12 @@ export interface CreateUserData {
   isActive?: boolean;
 }
 
+export interface FutureCoverage {
+  start: Date;
+  end: Date;
+  specialty: string;
+}
+
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
@@ -31,7 +37,8 @@ export interface UserRepository {
   delete(userId: string): Promise<void>;
   /** Solicitudes propias, coberturas o solicitudes resueltas. */
   hasHistory(userId: string): Promise<boolean>;
-  countFutureCoverages(userId: string, now: Date): Promise<number>;
+  /** Coberturas sin terminar en solicitudes abiertas o confirmadas. */
+  listFutureCoverages(userId: string, now: Date): Promise<FutureCoverage[]>;
   listDeactivated(): Promise<User[]>;
   invalidatePasswordResetTokens(userId: string): Promise<void>;
 }

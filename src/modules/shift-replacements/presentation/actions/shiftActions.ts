@@ -19,6 +19,7 @@ import { AssignCompulsoryCoverage } from "@shift-replacements/application/use-ca
 import { RemoveCoverage } from "@shift-replacements/application/use-cases/RemoveCoverage";
 import { PrismaShiftReplacementRepository } from "@shift-replacements/infrastructure/persistence/PrismaShiftReplacementRepository";
 import { PrismaAbsenceReasonRepository } from "@absence-reasons/infrastructure/persistence/PrismaAbsenceReasonRepository";
+import { prismaIsDeactivated } from "@users/infrastructure/persistence/prismaUserStatus";
 import { prismaHasSpecialty } from "@users/infrastructure/persistence/prismaHasSpecialty";
 import { getCurrentActor } from "@users/presentation/session";
 import { prisma } from "@shared/infrastructure/prisma/client";
@@ -214,7 +215,7 @@ export async function assignCompulsoryCoverageAction(
   }
 
   const repo = new PrismaShiftReplacementRepository();
-  const uc = new AssignCompulsoryCoverage(repo);
+  const uc = new AssignCompulsoryCoverage(repo, prismaIsDeactivated);
   const result = await uc.execute({
     actorIsCoordinator: actor.role === Role.COORDINATOR,
     shiftId: parsed.data.shiftId,
@@ -464,7 +465,7 @@ export async function createCompulsoryAction(
 
   const repo = new PrismaShiftReplacementRepository();
   const reasons = new PrismaAbsenceReasonRepository();
-  const uc = new CreateCompulsoryReplacement(repo, reasons);
+  const uc = new CreateCompulsoryReplacement(repo, reasons, prismaIsDeactivated);
   const result = await uc.execute({
     actorIsCoordinator: actor.role === Role.COORDINATOR,
     coordinatorId: actor.userId,

@@ -1,16 +1,16 @@
 import { User } from "@users/domain/entities/User";
 import { Role } from "@users/domain/enums/Role";
-import { CreateUserData, UserRepository } from "@users/domain/ports/UserRepository";
+import { CreateUserData, FutureCoverage, UserRepository } from "@users/domain/ports/UserRepository";
 
 export class InMemoryUserRepository implements UserRepository {
   private users: User[] = [];
   private specialtiesByUser = new Map<string, string[]>();
   private seq = 0;
-  private history = new Map<string, { hasHistory?: boolean; futureCoverages?: number }>();
+  private history = new Map<string, { hasHistory?: boolean; futureCoverages?: FutureCoverage[] }>();
   private tokens = new Map<string, { userId: string; expiresAt: Date; used: boolean }>();
 
   /** Solo para pruebas: simula guardias y coberturas asociadas. */
-  seedHistory(userId: string, data: { hasHistory?: boolean; futureCoverages?: number }): void {
+  seedHistory(userId: string, data: { hasHistory?: boolean; futureCoverages?: FutureCoverage[] }): void {
     this.history.set(userId, data);
   }
 
@@ -113,8 +113,8 @@ export class InMemoryUserRepository implements UserRepository {
     return this.history.get(userId)?.hasHistory ?? false;
   }
 
-  async countFutureCoverages(userId: string): Promise<number> {
-    return this.history.get(userId)?.futureCoverages ?? 0;
+  async listFutureCoverages(userId: string): Promise<FutureCoverage[]> {
+    return this.history.get(userId)?.futureCoverages ?? [];
   }
 
   async listDeactivated(): Promise<User[]> {

@@ -51,7 +51,12 @@ export async function loginAction(input: unknown): Promise<ActionResult> {
     return { ok: false, error: result.error.message };
   }
 
-  await createSession(result.value.id);
+  try {
+    await createSession(result.value.id);
+  } catch (e) {
+    console.error("No se pudo crear la sesión:", e);
+    return { ok: false, error: "No se pudo iniciar la sesión. Avisá al administrador." };
+  }
   return { ok: true };
 }
 

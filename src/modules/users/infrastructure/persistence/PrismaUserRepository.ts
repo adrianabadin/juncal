@@ -1,7 +1,7 @@
 import { prisma } from "@shared/infrastructure/prisma/client";
 import { User } from "@users/domain/entities/User";
 import { Role } from "@users/domain/enums/Role";
-import { CreateUserData, UserRepository } from "@users/domain/ports/UserRepository";
+import { CreateUserData, FutureCoverage, UserRepository } from "@users/domain/ports/UserRepository";
 import { DomainError } from "@shared/domain/DomainError";
 import { UserMapper } from "@users/infrastructure/mappers/UserMapper";
 
@@ -165,8 +165,13 @@ export class PrismaUserRepository implements UserRepository {
     return shifts + coverages > 0;
   }
 
-  async countFutureCoverages(userId: string, now: Date): Promise<number> {
-    return prisma.shiftCoverage.count({ where: { applicantId: userId, start: { gt: now } } });
+  async listFutureCoverages(userId: string, now: Date): Promise<FutureCoverage[]> {
+    const rows = await prisma.shiftCoverage.findMany({
+      where: { applicantId: userId, end: { gt: now }, shift: { state: { in: ["OPEN", "CONFIRMED"] } } },
+      orderBy: { start: "asc" },
+      select: { start: true, end: true, shift: { select: { specialty: { select: { name: true } } } } },
+    });
+    return rows.map((r) => ({ start: r.start, end: r.end, specialty: r.shift.specialty.name }));
   }
 
   async listDeactivated(): Promise<User[]> {

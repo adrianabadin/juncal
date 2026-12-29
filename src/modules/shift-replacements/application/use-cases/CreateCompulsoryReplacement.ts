@@ -24,12 +24,15 @@ export interface CreateCompulsoryCommand {
   bajoFactura: boolean;
 }
 
+type IsDeactivated = (userId: string) => Promise<boolean>;
+
 // El coordinador crea una solicitud de ausencia + cobertura compulsiva + la
 // confirma, todo en un solo paso. La solicitud nace directamente en CONFIRMED.
 export class CreateCompulsoryReplacement {
   constructor(
     private readonly repo: ShiftReplacementRepository,
     private readonly reasons: AbsenceReasonRepository,
+    private readonly isDeactivated: IsDeactivated,
   ) {}
 
   async execute(
@@ -55,6 +58,9 @@ export class CreateCompulsoryReplacement {
       return err(
         new DomainError("SELF_REPLACEMENT", "El reemplazante no puede ser el mismo que el ausente"),
       );
+
+    if ((await this.isDeactivated(cmd.applicantId)) || (await this.isDeactivated(cmd.requesterId)))
+      return err(new DomainError("USER_DEACTIVATED", "El profesional está dado de baja"));
 
     const motivo = await resolveMotivo(
       this.reasons,

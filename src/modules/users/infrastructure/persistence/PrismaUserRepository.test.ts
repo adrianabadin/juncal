@@ -3,6 +3,7 @@ import { prisma } from "@shared/infrastructure/prisma/client";
 import { PrismaUserRepository } from "./PrismaUserRepository";
 import { PrismaSpecialtyRepository } from "@specialties/infrastructure/persistence/PrismaSpecialtyRepository";
 import { prismaHasSpecialty } from "./prismaHasSpecialty";
+import { prismaMailRecipients } from "./prismaUserStatus";
 import { Role } from "@users/domain/enums/Role";
 
 const userRepo = new PrismaUserRepository();
@@ -118,6 +119,41 @@ describe("PrismaUserRepository – baja e historial", () => {
     } finally {
       await prisma.shiftReplacement.delete({ where: { id: shift.id } });
       await prisma.user.deleteMany({ where: { id: { in: [requester.id, resolver.id] } } });
+      await prisma.specialty.delete({ where: { id: specialty.id } });
+    }
+  });
+});
+
+describe("PrismaUserRepository – efectos de la baja", () => {
+  it("lista solo coberturas vigentes y saca al usuario de los destinatarios de correo", async () => {
+    const stamp = Date.now();
+    const user = await userRepo.create({
+      email: `baja-${stamp}@integration.test`, passwordHash: "h", name: "Baja", role: Role.BASE_PROFESSIONAL,
+    });
+    const specialty = await specialtyRepo.create({ name: `Cob-${stamp}`, description: null });
+    const now = new Date();
+    const later = new Date(now.getTime() + 3_600_000);
+    const shifts = await Promise.all(
+      ["OPEN", "REJECTED"].map((state) =>
+        prisma.shiftReplacement.create({
+          data: {
+            date: now, requesterStart: now, requesterEnd: later, moduleHours: 12, state,
+            requesterId: user.id, specialtyId: specialty.id,
+            coverages: { create: { applicantId: user.id, start: now, end: later } },
+          },
+        }),
+      ),
+    );
+    try {
+      expect(await userRepo.listFutureCoverages(user.id, now)).toEqual([
+        { start: now, end: later, specialty: specialty.name },
+      ]);
+      expect((await prismaMailRecipients([user.id])).map((u) => u.id)).toEqual([user.id]);
+      await userRepo.deactivate(user.id, now);
+      expect(await prismaMailRecipients([user.id])).toEqual([]);
+    } finally {
+      await prisma.shiftReplacement.deleteMany({ where: { id: { in: shifts.map((s) => s.id) } } });
+      await prisma.user.delete({ where: { id: user.id } });
       await prisma.specialty.delete({ where: { id: specialty.id } });
     }
   });

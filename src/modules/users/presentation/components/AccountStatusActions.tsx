@@ -7,6 +7,7 @@ import {
   deleteUserAction,
   reactivateUserAction,
 } from "@users/presentation/actions/userAdminActions";
+import { FutureCoverage } from "@users/domain/ports/UserRepository";
 import Button from "@shared/presentation/ui/Button";
 import Modal from "@shared/presentation/ui/Modal";
 
@@ -17,6 +18,9 @@ interface Props {
   redirectAfterDelete?: string;
 }
 
+const formatDateTime = (d: Date) =>
+  new Date(d).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+
 type Dialog = "deactivate" | "delete" | null;
 
 export default function AccountStatusActions({ userId, userName, isDeactivated, redirectAfterDelete }: Props) {
@@ -25,7 +29,7 @@ export default function AccountStatusActions({ userId, userName, isDeactivated, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasHistory, setHasHistory] = useState(false);
-  const [futureCoverages, setFutureCoverages] = useState<number | null>(null);
+  const [futureCoverages, setFutureCoverages] = useState<FutureCoverage[] | null>(null);
 
   function open(next: Dialog) {
     setError(null);
@@ -56,10 +60,10 @@ export default function AccountStatusActions({ userId, userName, isDeactivated, 
     run(async () => {
       const result = await deactivateUserAction(userId);
       if (!result.ok) return setError(result.error);
-      const count = result.data?.futureCoverages ?? 0;
-      if (count > 0) {
+      const pending = result.data?.futureCoverages ?? [];
+      if (pending.length > 0) {
         setDialog("deactivate");
-        return setFutureCoverages(count);
+        return setFutureCoverages(pending);
       }
       setDialog(null);
       router.refresh();
@@ -102,8 +106,16 @@ export default function AccountStatusActions({ userId, userName, isDeactivated, 
         {futureCoverages !== null ? (
           <>
             <p className="max-w-sm text-sm">
-              {userName} quedó dado de baja. Tiene {futureCoverages} coberturas futuras asignadas: revisalas.
+              {userName} quedó dado de baja. Sigue asignado a {futureCoverages.length} cobertura(s) que no se
+              quitan solas. Revisalas antes de confirmar esas guardias:
             </p>
+            <ul className="max-h-48 max-w-sm list-disc overflow-y-auto pl-5 text-sm">
+              {futureCoverages.map((c, i) => (
+                <li key={i}>
+                  {c.specialty}: {formatDateTime(c.start)} a {formatDateTime(c.end)}
+                </li>
+              ))}
+            </ul>
             <Button onClick={close}>Entendido</Button>
           </>
         ) : (

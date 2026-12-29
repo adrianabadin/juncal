@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { prismaMailRecipients } from "@users/infrastructure/persistence/prismaUserStatus";
 import { sendReminder24h, sendReminderDay } from "@/modules/emails/sendEmail";
 
 export async function GET(request: NextRequest) {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   for (const shift of shifts24h) {
     const coverages = await prisma.shiftCoverage.findMany({ where: { shiftReplacementId: shift.id } });
     const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
-    const users = await prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, name: true, email: true } });
+    const users = await prismaMailRecipients(userIds);
     const specialty = await prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } });
     const userById = new Map(users.map((u) => [u.id, u]));
 
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
   for (const shift of shiftsToday) {
     const coverages = await prisma.shiftCoverage.findMany({ where: { shiftReplacementId: shift.id } });
     const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
-    const users = await prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, name: true, email: true } });
+    const users = await prismaMailRecipients(userIds);
     const specialty = await prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } });
     const userById = new Map(users.map((u) => [u.id, u]));
 
