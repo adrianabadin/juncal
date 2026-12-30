@@ -130,7 +130,7 @@ export default async function CoordinatorPage() {
               <li key={shift.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
                 <ShiftDetail shift={shift} specialtyName={specialtyName(shift.specialtyId)} />
                 <div className="flex flex-wrap items-start gap-3">
-                  <CoverShiftForm
+                  <CoverShiftForm key={shift.specialtyId}
                     shiftId={shift.id}
                     specialtyId={shift.specialtyId}
                     requesterId={shift.requesterId}
