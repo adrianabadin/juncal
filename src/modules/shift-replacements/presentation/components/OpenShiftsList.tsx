@@ -27,6 +27,25 @@ interface OpenShiftsListProps {
   reasons: AbsenceReasonOption[];
 }
 
+function OwnShiftActions({
+  shift,
+  specialties,
+  reasons,
+}: {
+  shift?: ShiftDto;
+  specialties: SpecialtyOption[];
+  reasons: AbsenceReasonOption[];
+}) {
+  if (!shift) return null;
+  return shift.coverageCount ? (
+    <p className="max-w-xs text-xs text-muted-foreground">
+      Ya hay postulantes: para corregirla, pedile al coordinador que la elimine.
+    </p>
+  ) : (
+    <EditRequestButton shift={shift} specialties={specialties} reasons={reasons} />
+  );
+}
+
 export default function OpenShiftsList({
   initialShifts,
   specialties,
@@ -48,18 +67,6 @@ export default function OpenShiftsList({
   const specialtyNameById = new Map<string, string>(
     initialShifts.map((s) => [s.specialtyId, s.specialtyName])
   );
-
-  function OwnShiftActions({ id }: { id: string }) {
-    const shift = initialShifts.find((s) => s.id === id);
-    if (!shift) return null;
-    return shift.coverageCount ? (
-      <p className="max-w-xs text-xs text-muted-foreground">
-        Ya hay postulantes: para corregirla, pedile al coordinador que la elimine.
-      </p>
-    ) : (
-      <EditRequestButton shift={shift} specialties={requestableSpecialties} reasons={reasons} />
-    );
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -113,9 +120,16 @@ export default function OpenShiftsList({
               </div>
               <div className="flex items-center gap-2">
                 <Badge state={shift.state} />
-                {shift.requesterId === currentUserId && <OwnShiftActions id={shift.id} />}
+                {shift.requesterId === currentUserId && (
+                  <OwnShiftActions
+                    shift={initialShifts.find((s) => s.id === shift.id)}
+                    specialties={requestableSpecialties}
+                    reasons={reasons}
+                  />
+                )}
                 {shift.requesterId !== currentUserId && (
                   <PostulateButton
+                    key={`${shift.id}|${shift.requesterStart}|${shift.requesterEnd}`}
                     shiftId={shift.id}
                     shiftStart={shift.requesterStart}
                     shiftEnd={shift.requesterEnd}

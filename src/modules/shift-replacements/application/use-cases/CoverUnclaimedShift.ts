@@ -1,9 +1,8 @@
-import { Result, err } from "@shared/domain/Result";
+import { Result, ok, err } from "@shared/domain/Result";
 import { DomainError } from "@shared/domain/DomainError";
 import { ShiftReplacement } from "@shift-replacements/domain/entities/ShiftReplacement";
 import { ShiftReplacementRepository } from "@shift-replacements/domain/ports/ShiftReplacementRepository";
-import { AssignCompulsoryCoverage } from "@shift-replacements/application/use-cases/AssignCompulsoryCoverage";
-import { ResolveRequest } from "@shift-replacements/application/use-cases/ResolveRequest";
+import { sendConfirmationEmails } from "@shift-replacements/application/use-cases/ResolveRequest";
 import { HasSpecialty } from "@shift-replacements/application/use-cases/RequestAbsence";
 import { IsAvailable } from "@shift-replacements/application/use-cases/RequestAbsenceForUser";
 
@@ -43,20 +42,21 @@ export class CoverUnclaimedShift {
     if (!(await this.hasSpecialty(cmd.applicantId, shift.specialtyId)))
       return err(new DomainError("SPECIALTY_NOT_OWNED", "El profesional no tiene esa especialidad"));
 
-    const assigned = await new AssignCompulsoryCoverage(this.repo, async () => false).execute({
-      actorIsCoordinator: true,
-      shiftId: shift.id,
-      applicantId: cmd.applicantId,
-      start: shift.requesterStart,
-      end: shift.requesterEnd,
-    });
-    if (!assigned.isOk) return err(assigned.error);
+    const busy = await this.repo.findOverlappingCoverages(
+      cmd.applicantId,
+      shift.requesterStart,
+      shift.requesterEnd,
+    );
+    if (busy.length > 0)
+      return err(
+        new DomainError("DUPLICATE_COVERAGE", "El profesional ya cubre otro turno en ese período"),
+      );
 
-    return new ResolveRequest(this.repo).execute({
-      shiftId: shift.id,
-      action: "CONFIRM",
-      coordinatorId: cmd.coordinatorId,
-      actorIsCoordinator: true,
-    });
+    const covered = await this.repo.coverOpenUnclaimed(shift, cmd.coordinatorId, cmd.applicantId);
+    if (!covered)
+      return err(new DomainError("SHIFT_CHANGED", "La solicitud cambió. Actualizá la página"));
+
+    await sendConfirmationEmails(this.repo, covered);
+    return ok(covered);
   }
 }

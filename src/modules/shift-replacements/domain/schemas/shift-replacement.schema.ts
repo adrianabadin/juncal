@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { SHIFT_MODULES } from "@shift-replacements/domain/enums/ShiftModule";
 
+// `datetime-local` no trae zona y las horas se muestran en UTC: se leen como UTC
+// para que no dependan de la zona del servidor.
+const shiftDateTime = z.preprocess(
+  (v) =>
+    typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v) ? `${v}Z` : v,
+  z.coerce.date(),
+);
+
 const moduleHours = z.coerce
   .number()
   .refine(
@@ -50,8 +58,8 @@ function requireObservationForCustomReason(
 const requestFields = z.object({
   specialtyId: z.string().min(1),
   moduleHours,
-  requesterStart: z.coerce.date(),
-  requesterEnd: z.coerce.date(),
+  requesterStart: shiftDateTime,
+  requesterEnd: shiftDateTime,
   absenceReasonId,
   absenceReasonName,
   isDefault,
@@ -70,7 +78,8 @@ export const requestAbsenceSchema = requestFields
 export type RequestAbsenceInput = z.infer<typeof requestAbsenceSchema>;
 
 export const editRequestSchema = requestFields
-  .extend({ shiftId: z.string().min(1) })
+  // Un turno "hueco" puede tener otro módulo; el caso de uso solo admite conservarlo.
+  .extend({ shiftId: z.string().min(1), moduleHours: z.coerce.number().int().positive() })
   .refine(endAfterStart.check, endAfterStart.params)
   .superRefine(requireObservationForCustomReason);
 
@@ -89,8 +98,8 @@ export const coverShiftSchema = z.object({
 export const postulateSchema = z
   .object({
     shiftId: z.string().min(1),
-    start: z.coerce.date(),
-    end: z.coerce.date(),
+    start: shiftDateTime,
+    end: shiftDateTime,
   })
   .refine((d) => d.end > d.start, {
     message: "La salida debe ser posterior a la entrada",
@@ -102,8 +111,8 @@ export const assignCompulsoryCoverageSchema = z
   .object({
     shiftId: z.string().min(1),
     applicantId: z.string().min(1),
-    start: z.coerce.date(),
-    end: z.coerce.date(),
+    start: shiftDateTime,
+    end: shiftDateTime,
   })
   .refine((d) => d.end > d.start, {
     message: "La salida debe ser posterior a la entrada",
@@ -128,12 +137,12 @@ export const createCompulsorySchema = z
   .object({
     specialtyId: z.string().min(1),
     moduleHours,
-    requesterStart: z.coerce.date(),
-    requesterEnd: z.coerce.date(),
+    requesterStart: shiftDateTime,
+    requesterEnd: shiftDateTime,
     requesterId: z.string().min(1),
     applicantId: z.string().min(1),
-    coverageStart: z.coerce.date(),
-    coverageEnd: z.coerce.date(),
+    coverageStart: shiftDateTime,
+    coverageEnd: shiftDateTime,
     absenceReasonId,
     absenceReasonName,
     isDefault,

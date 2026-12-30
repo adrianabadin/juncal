@@ -41,7 +41,7 @@ export class EditRequest {
       return err(new DomainError("SHIFT_NOT_OPEN", "La solicitud ya está cerrada"));
     if ((await this.repo.listCoverages(shift.id)).length > 0) return err(claimed());
 
-    if (!isShiftModule(cmd.moduleHours))
+    if (!isShiftModule(cmd.moduleHours) && cmd.moduleHours !== shift.moduleHours)
       return err(new DomainError("INVALID_MODULE", "El módulo debe ser de 6, 12 o 24 horas"));
     if (cmd.requesterEnd <= cmd.requesterStart)
       return err(new DomainError("INVALID_WINDOW", "La salida debe ser posterior a la entrada"));

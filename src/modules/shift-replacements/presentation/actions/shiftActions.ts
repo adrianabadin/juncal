@@ -394,6 +394,7 @@ export async function listOpenShiftsAction(): Promise<
 > {
   const actor = await getCurrentActor();
   if (!actor) return { ok: false, error: "No autenticado" };
+  if (actor.role !== Role.COORDINATOR) return { ok: false, error: "No autorizado" };
 
   const repo = new PrismaShiftReplacementRepository();
   const shifts = await repo.listByState(RequestState.OPEN);
@@ -682,6 +683,7 @@ async function notifyDeletion({ shift, coverages }: DeletedRequest, actorId: str
     const date = shift.requesterStart.toLocaleDateString("es-AR", { timeZone: "UTC" });
     const time = (d: Date) => d.toISOString().slice(11, 16);
 
+    // Cada envío por separado: un fallo no deja sin aviso al resto.
     for (const user of recipients) {
       await sendRequestDeletedEmail(
         user.email,
@@ -691,7 +693,7 @@ async function notifyDeletion({ shift, coverages }: DeletedRequest, actorId: str
         date,
         time(shift.requesterStart),
         time(shift.requesterEnd),
-      );
+      ).catch((e) => console.error(`No se pudo avisar la eliminación a ${user.id}:`, e));
     }
   } catch (e) {
     console.error("No se pudo avisar la eliminación de la solicitud:", e);

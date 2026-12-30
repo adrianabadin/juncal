@@ -100,12 +100,14 @@ export default function RequestAbsenceForm({
     defaultValues: shift
       ? {
           specialtyId: shift.specialtyId,
-          // Un turno "hueco" puede tener otro módulo: se ofrece 12.
-          moduleHours: [6, 12, 24].includes(shift.moduleHours) ? shift.moduleHours : 12,
+          moduleHours: shift.moduleHours,
           // Las horas se guardan y se muestran en UTC.
           requesterStart: shift.requesterStart.slice(0, 16),
           requesterEnd: shift.requesterEnd.slice(0, 16),
-          absenceReasonId: shift.absenceReasonId ?? "",
+          // Un motivo ya desactivado obliga a elegir otro.
+          absenceReasonId: visibleAbsenceReasons(reasons).some((r) => r.id === shift.absenceReasonId)
+            ? (shift.absenceReasonId ?? "")
+            : "",
           observation: shift.observation ?? "",
           bajoFactura: shift.bajoFactura,
         }
@@ -127,11 +129,12 @@ export default function RequestAbsenceForm({
   const showObservation = isCustomReason(selectedReasonName, reasons);
   const userEditedEnd = useRef(false);
   const specialtyId = useWatch({ control, name: "specialtyId" });
-  const [professionals, setProfessionals] = useState<UserOptionDto[]>([]);
+  const [loaded, setLoaded] = useState<{ specialtyId: string; users: UserOptionDto[] }>();
+  const professionals = loaded && loaded.specialtyId === specialtyId ? loaded.users : [];
   // Al editar no se recalcula la salida mientras no cambien entrada ni módulo.
   const initialTiming = useRef(
     shift
-      ? `${shift.requesterStart.slice(0, 16)}|${[6, 12, 24].includes(shift.moduleHours) ? shift.moduleHours : 12}`
+      ? `${shift.requesterStart.slice(0, 16)}|${shift.moduleHours}`
       : null,
   );
 
@@ -139,10 +142,9 @@ export default function RequestAbsenceForm({
     if (!onBehalf) return;
     let active = true;
     setValue("requesterId", "");
-    setProfessionals([]);
     if (!specialtyId) return;
     listUsersBySpecialtyAction(specialtyId).then((res) => {
-      if (active) setProfessionals(res.ok ? (res.data ?? []) : []);
+      if (active) setLoaded({ specialtyId, users: res.ok ? (res.data ?? []) : [] });
     });
     return () => {
       active = false;
@@ -279,6 +281,9 @@ export default function RequestAbsenceForm({
           className={selectClass(Boolean(errors.moduleHours))}
           {...register("moduleHours")}
         >
+          {shift && ![6, 12, 24].includes(shift.moduleHours) && (
+            <option value={shift.moduleHours}>{shift.moduleHours} horas</option>
+          )}
           <option value={6}>6 horas</option>
           <option value={12}>12 horas</option>
           <option value={24}>24 horas</option>

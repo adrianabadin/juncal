@@ -43,7 +43,7 @@ export class ResolveRequest {
 
     if (cmd.action === "CONFIRM") {
       await this.createShiftsForGaps(saved);
-      await this.sendConfirmationEmails(saved);
+      await sendConfirmationEmails(this.repo, saved);
     }
 
     return ok(saved);
@@ -75,36 +75,39 @@ export class ResolveRequest {
       });
     }
   }
+}
 
-  private async sendConfirmationEmails(shift: ShiftReplacement): Promise<void> {
-    try {
-      const { sendConfirmationEmail } = await import("@/modules/emails/sendEmail");
-      const coverages = await this.repo.listCoverages(shift.id);
-      const { prisma } = await import("@/shared/infrastructure/prisma/client");
+export async function sendConfirmationEmails(
+  repo: ShiftReplacementRepository,
+  shift: ShiftReplacement,
+): Promise<void> {
+  try {
+    const { sendConfirmationEmail } = await import("@/modules/emails/sendEmail");
+    const coverages = await repo.listCoverages(shift.id);
+    const { prisma } = await import("@/shared/infrastructure/prisma/client");
 
-      const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
-      const { prismaMailRecipients } = await import("@users/infrastructure/persistence/prismaUserStatus");
-      const users = await prismaMailRecipients(userIds);
-      const userById = new Map(users.map((u) => [u.id, u]));
-      const specialty = await prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } });
+    const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
+    const { prismaMailRecipients } = await import("@users/infrastructure/persistence/prismaUserStatus");
+    const users = await prismaMailRecipients(userIds);
+    const userById = new Map(users.map((u) => [u.id, u]));
+    const specialty = await prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } });
 
-      const dateStr = shift.requesterStart.toLocaleDateString("es-AR");
-      const startStr = shift.requesterStart.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-      const endStr = shift.requesterEnd.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = shift.requesterStart.toLocaleDateString("es-AR");
+    const startStr = shift.requesterStart.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+    const endStr = shift.requesterEnd.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 
-      for (const cov of coverages) {
-        const applicant = userById.get(cov.applicantId);
-        if (applicant?.email) {
-          await sendConfirmationEmail(applicant.email, applicant.name, specialty?.name ?? "", dateStr, startStr, endStr);
-        }
+    for (const cov of coverages) {
+      const applicant = userById.get(cov.applicantId);
+      if (applicant?.email) {
+        await sendConfirmationEmail(applicant.email, applicant.name, specialty?.name ?? "", dateStr, startStr, endStr);
       }
-
-      const requester = userById.get(shift.requesterId);
-      if (requester?.email) {
-        await sendConfirmationEmail(requester.email, requester.name, specialty?.name ?? "", dateStr, startStr, endStr);
-      }
-    } catch (e) {
-      console.error("Failed to send confirmation emails:", e);
     }
+
+    const requester = userById.get(shift.requesterId);
+    if (requester?.email) {
+      await sendConfirmationEmail(requester.email, requester.name, specialty?.name ?? "", dateStr, startStr, endStr);
+    }
+  } catch (e) {
+    console.error("Failed to send confirmation emails:", e);
   }
 }

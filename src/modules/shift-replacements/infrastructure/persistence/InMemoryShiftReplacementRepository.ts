@@ -1,5 +1,6 @@
 import { ShiftReplacement } from "@shift-replacements/domain/entities/ShiftReplacement";
 import { ShiftCoverage } from "@shift-replacements/domain/entities/ShiftCoverage";
+import { CoverageOrigin } from "@shift-replacements/domain/enums/CoverageOrigin";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import {
   CreateCoverageData,
@@ -69,6 +70,27 @@ export class InMemoryShiftReplacementRepository
     this.items = this.items.filter((s) => s.id !== id);
     this.coverages = this.coverages.filter((c) => c.shiftReplacementId !== id);
     return dropped;
+  }
+
+  async coverOpenUnclaimed(seen: ShiftReplacement, coordinatorId: string, applicantId: string) {
+    const current = await this.findById(seen.id);
+    if (
+      !current?.isOpen ||
+      current.specialtyId !== seen.specialtyId ||
+      current.requesterStart.getTime() !== seen.requesterStart.getTime() ||
+      current.requesterEnd.getTime() !== seen.requesterEnd.getTime() ||
+      (await this.listCoverages(seen.id)).length > 0
+    )
+      return null;
+    current.confirm(coordinatorId);
+    await this.addCoverage({
+      shiftReplacementId: current.id,
+      applicantId,
+      start: current.requesterStart,
+      end: current.requesterEnd,
+      origin: CoverageOrigin.COMPULSORY,
+    });
+    return current;
   }
 
   async addCoverage(data: CreateCoverageData): Promise<ShiftCoverage> {

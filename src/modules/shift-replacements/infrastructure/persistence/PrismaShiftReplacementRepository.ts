@@ -1,6 +1,7 @@
 import { prisma } from "@shared/infrastructure/prisma/client";
 import { ShiftReplacement } from "@shift-replacements/domain/entities/ShiftReplacement";
 import { ShiftCoverage } from "@shift-replacements/domain/entities/ShiftCoverage";
+import { CoverageOrigin } from "@shift-replacements/domain/enums/CoverageOrigin";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import {
   CreateCoverageData,
@@ -85,6 +86,38 @@ export class PrismaShiftReplacementRepository
       });
       return count === 0 ? null : rows.map(ShiftCoverageMapper.toDomain);
     });
+  }
+
+  async coverOpenUnclaimed(
+    seen: ShiftReplacement,
+    coordinatorId: string,
+    applicantId: string,
+  ): Promise<ShiftReplacement | null> {
+    const covered = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.shiftReplacement.updateMany({
+        where: {
+          id: seen.id,
+          state: RequestState.OPEN,
+          specialtyId: seen.specialtyId,
+          requesterStart: seen.requesterStart,
+          requesterEnd: seen.requesterEnd,
+          coverages: { none: {} },
+        },
+        data: { state: RequestState.CONFIRMED, resolvedById: coordinatorId },
+      });
+      if (count === 0) return false;
+      await tx.shiftCoverage.create({
+        data: {
+          shiftReplacementId: seen.id,
+          applicantId,
+          start: seen.requesterStart,
+          end: seen.requesterEnd,
+          origin: CoverageOrigin.COMPULSORY,
+        },
+      });
+      return true;
+    });
+    return covered ? this.findById(seen.id) : null;
   }
 
   async addCoverage(data: CreateCoverageData): Promise<ShiftCoverage> {

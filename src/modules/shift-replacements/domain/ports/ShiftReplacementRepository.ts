@@ -40,6 +40,13 @@ export interface ShiftReplacementRepository {
   // `updateOpenUnclaimed` además exige que no haya ninguna cobertura.
   updateOpenUnclaimed(id: string, data: EditShiftData): Promise<ShiftReplacement | null>;
   deleteOpen(id: string): Promise<ShiftCoverage[] | null>;
+  // Aprueba y cubre el turno completo en un solo paso. Devuelve null si la solicitud
+  // cambió desde que se leyó (cerrada, con coberturas, otro horario o especialidad).
+  coverOpenUnclaimed(
+    seen: ShiftReplacement,
+    coordinatorId: string,
+    applicantId: string,
+  ): Promise<ShiftReplacement | null>;
 
   addCoverage(data: CreateCoverageData): Promise<ShiftCoverage>;
   removeCoverage(coverageId: string): Promise<void>;

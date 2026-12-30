@@ -36,6 +36,10 @@ export class PostulateForReplacement {
       return err(
         new DomainError("SHIFT_NOT_OPEN", "La solicitud ya no admite postulaciones"),
       );
+    if (cmd.start < shift.requesterStart || cmd.end > shift.requesterEnd)
+      return err(
+        new DomainError("OUTSIDE_SHIFT", "El tramo queda fuera del turno. Actualizá la página: puede haber cambiado"),
+      );
     if (cmd.applicantId === shift.requesterId)
       return err(
         new DomainError("SELF_POSTULATION", "No podés postularte a tu propia solicitud"),

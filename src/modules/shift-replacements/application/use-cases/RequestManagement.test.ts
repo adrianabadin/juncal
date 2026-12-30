@@ -5,6 +5,8 @@ import { RequestAbsenceForUser } from "@shift-replacements/application/use-cases
 import { CoverUnclaimedShift } from "@shift-replacements/application/use-cases/CoverUnclaimedShift";
 import { InMemoryShiftReplacementRepository } from "@shift-replacements/infrastructure/persistence/InMemoryShiftReplacementRepository";
 import { InMemoryAbsenceReasonRepository } from "@absence-reasons/infrastructure/persistence/InMemoryAbsenceReasonRepository";
+import { PostulateForReplacement } from "@shift-replacements/application/use-cases/PostulateForReplacement";
+import { editRequestSchema, postulateSchema } from "@shift-replacements/domain/schemas/shift-replacement.schema";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import { CoverageOrigin } from "@shift-replacements/domain/enums/CoverageOrigin";
 
@@ -167,5 +169,60 @@ describe("cubrir una solicitud sin postulantes", () => {
     const uc = new CoverUnclaimedShift(repo, async () => false, available);
     const r = await uc.execute({ actorIsCoordinator: true, coordinatorId: "c", shiftId, applicantId: "b" });
     expect(!r.isOk && r.error.code).toBe("SPECIALTY_NOT_OWNED");
+  });
+});
+
+describe("hallazgos de la revisión", () => {
+  it.each([
+    ["empieza antes", 7, 12],
+    ["termina después", 12, 21],
+  ])("no admite una postulación que %s del turno (página desactualizada)", async (_n, from, to) => {
+    const r = await new PostulateForReplacement(repo, hasSpecialty).execute({
+      shiftId, applicantId: "b", isActive: true, start: at(from), end: at(to),
+    });
+    expect(!r.isOk && r.error.code).toBe("OUTSIDE_SHIFT");
+    expect(await repo.listCoverages(shiftId)).toEqual([]);
+  });
+
+  it("si la solicitud cambió después de leerla, cubrir no escribe nada", async () => {
+    const seen = (await repo.findById(shiftId))!;
+    await repo.updateOpenUnclaimed(shiftId, {
+      date: at(9), specialtyId: "s", moduleHours: 6, requesterStart: at(9), requesterEnd: at(15),
+      absenceReasonId: reasonId, observation: null, bajoFactura: false,
+    });
+    expect(await repo.coverOpenUnclaimed(seen, "c", "b")).toBeNull();
+    expect((await repo.findById(shiftId))!.state).toBe(RequestState.OPEN);
+    expect(await repo.listCoverages(shiftId)).toEqual([]);
+  });
+
+  it("dos coordinadores a la vez: cubre uno solo", async () => {
+    const seen = (await repo.findById(shiftId))!;
+    expect(await repo.coverOpenUnclaimed(seen, "c", "b")).not.toBeNull();
+    expect(await repo.coverOpenUnclaimed(seen, "c2", "d")).toBeNull();
+    expect((await repo.listCoverages(shiftId)).map((x) => x.applicantId)).toEqual(["b"]);
+  });
+
+  it("un turno hueco conserva su módulo al editarlo", async () => {
+    const gap = await repo.create({
+      date: at(15), requesterId: "a", specialtyId: "s", moduleHours: 5, requesterStart: at(15),
+      requesterEnd: at(20), state: RequestState.OPEN, resolvedById: null, absenceReasonId: reasonId,
+      observation: null, bajoFactura: false,
+    });
+    const r = await new EditRequest(repo, hasSpecialty, reasons).execute({
+      actorId: "a", isActive: true, shiftId: gap.id, specialtyId: "s", moduleHours: 5,
+      requesterStart: at(15), requesterEnd: at(20), absenceReasonId: reasonId, observation: null,
+      bajoFactura: true,
+    });
+    expect(r.isOk && [r.value.moduleHours, r.value.bajoFactura]).toEqual([5, true]);
+  });
+
+  it("las horas sin zona se leen como UTC, igual que se muestran", () => {
+    const parsed = postulateSchema.parse({ shiftId: "x", start: "2030-01-01T08:00", end: "2030-01-01T20:00" });
+    expect([parsed.start, parsed.end]).toEqual([at(8), at(20)]);
+    const edit = editRequestSchema.parse({
+      shiftId: "x", specialtyId: "s", moduleHours: "5", requesterStart: "2030-01-01T15:00",
+      requesterEnd: "2030-01-01T20:00", absenceReasonId: "r",
+    });
+    expect([edit.requesterStart, edit.moduleHours]).toEqual([at(15), 5]);
   });
 });
