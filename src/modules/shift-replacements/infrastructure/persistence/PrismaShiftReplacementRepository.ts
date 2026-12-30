@@ -5,6 +5,7 @@ import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import {
   CreateCoverageData,
   CreateShiftData,
+  EditShiftData,
   ShiftReplacementRepository,
 } from "@shift-replacements/domain/ports/ShiftReplacementRepository";
 import {
@@ -64,6 +65,26 @@ export class PrismaShiftReplacementRepository
       orderBy: { requesterStart: "asc" },
     });
     return rows.map(ShiftReplacementMapper.toDomain);
+  }
+
+  async updateOpenUnclaimed(id: string, data: EditShiftData): Promise<ShiftReplacement | null> {
+    // Condición y escritura en una sola sentencia: una postulación no puede colarse en el medio.
+    const { count } = await prisma.shiftReplacement.updateMany({
+      where: { id, state: RequestState.OPEN, coverages: { none: {} } },
+      data,
+    });
+    return count === 0 ? null : this.findById(id);
+  }
+
+  async deleteOpen(id: string): Promise<ShiftCoverage[] | null> {
+    return prisma.$transaction(async (tx) => {
+      const rows = await tx.shiftCoverage.findMany({ where: { shiftReplacementId: id } });
+      // Las coberturas caen por `onDelete: Cascade`.
+      const { count } = await tx.shiftReplacement.deleteMany({
+        where: { id, state: RequestState.OPEN },
+      });
+      return count === 0 ? null : rows.map(ShiftCoverageMapper.toDomain);
+    });
   }
 
   async addCoverage(data: CreateCoverageData): Promise<ShiftCoverage> {

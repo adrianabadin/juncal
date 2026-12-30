@@ -4,6 +4,7 @@ import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import {
   CreateCoverageData,
   CreateShiftData,
+  EditShiftData,
   ShiftReplacementRepository,
 } from "@shift-replacements/domain/ports/ShiftReplacementRepository";
 
@@ -47,6 +48,27 @@ export class InMemoryShiftReplacementRepository
   }
   async listByState(state: RequestState): Promise<ShiftReplacement[]> {
     return this.items.filter((s) => s.state === state);
+  }
+
+  async updateOpenUnclaimed(id: string, data: EditShiftData): Promise<ShiftReplacement | null> {
+    const current = await this.findById(id);
+    if (!current?.isOpen || (await this.listCoverages(id)).length > 0) return null;
+    const updated = ShiftReplacement.fromPersistence({
+      ...data,
+      id,
+      requesterId: current.requesterId,
+      state: current.state,
+      resolvedById: current.resolvedById,
+    });
+    return this.save(updated);
+  }
+  async deleteOpen(id: string): Promise<ShiftCoverage[] | null> {
+    const current = await this.findById(id);
+    if (!current?.isOpen) return null;
+    const dropped = await this.listCoverages(id);
+    this.items = this.items.filter((s) => s.id !== id);
+    this.coverages = this.coverages.filter((c) => c.shiftReplacementId !== id);
+    return dropped;
   }
 
   async addCoverage(data: CreateCoverageData): Promise<ShiftCoverage> {

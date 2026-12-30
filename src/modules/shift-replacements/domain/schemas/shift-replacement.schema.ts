@@ -47,24 +47,44 @@ function requireObservationForCustomReason(
   }
 }
 
-export const requestAbsenceSchema = z
-  .object({
-    specialtyId: z.string().min(1),
-    moduleHours,
-    requesterStart: z.coerce.date(),
-    requesterEnd: z.coerce.date(),
-    absenceReasonId,
-    absenceReasonName,
-    isDefault,
-    observation,
-    bajoFactura,
-  })
-  .refine((d) => d.requesterEnd > d.requesterStart, {
-    message: "La salida debe ser posterior a la entrada",
-    path: ["requesterEnd"],
-  })
+const requestFields = z.object({
+  specialtyId: z.string().min(1),
+  moduleHours,
+  requesterStart: z.coerce.date(),
+  requesterEnd: z.coerce.date(),
+  absenceReasonId,
+  absenceReasonName,
+  isDefault,
+  observation,
+  bajoFactura,
+});
+
+const endAfterStart = {
+  check: (d: { requesterStart: Date; requesterEnd: Date }) => d.requesterEnd > d.requesterStart,
+  params: { message: "La salida debe ser posterior a la entrada", path: ["requesterEnd"] },
+};
+
+export const requestAbsenceSchema = requestFields
+  .refine(endAfterStart.check, endAfterStart.params)
   .superRefine(requireObservationForCustomReason);
 export type RequestAbsenceInput = z.infer<typeof requestAbsenceSchema>;
+
+export const editRequestSchema = requestFields
+  .extend({ shiftId: z.string().min(1) })
+  .refine(endAfterStart.check, endAfterStart.params)
+  .superRefine(requireObservationForCustomReason);
+
+export const requestAbsenceForSchema = requestFields
+  .extend({ requesterId: z.string().min(1, "Seleccione un profesional") })
+  .refine(endAfterStart.check, endAfterStart.params)
+  .superRefine(requireObservationForCustomReason);
+
+export const shiftIdSchema = z.object({ shiftId: z.string().min(1) });
+
+export const coverShiftSchema = z.object({
+  shiftId: z.string().min(1),
+  applicantId: z.string().min(1, "Seleccione un profesional"),
+});
 
 export const postulateSchema = z
   .object({

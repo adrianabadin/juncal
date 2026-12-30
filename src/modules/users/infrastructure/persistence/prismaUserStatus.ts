@@ -5,6 +5,14 @@ export async function prismaIsDeactivated(userId: string): Promise<boolean> {
   return Boolean(user?.deactivatedAt);
 }
 
+export async function prismaIsAvailable(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { isActive: true, deactivatedAt: true },
+  });
+  return Boolean(user?.isActive && !user.deactivatedAt);
+}
+
 /** Destinatarios de correos de guardias: las cuentas dadas de baja no reciben. */
 export function prismaMailRecipients(ids: string[]) {
   return prisma.user.findMany({

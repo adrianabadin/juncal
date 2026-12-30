@@ -8,6 +8,10 @@ import {
   assignCompulsoryCoverageSchema,
   removeCoverageSchema,
   createCompulsorySchema,
+  editRequestSchema,
+  requestAbsenceForSchema,
+  shiftIdSchema,
+  coverShiftSchema,
 } from "@shift-replacements/domain/schemas/shift-replacement.schema";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import { Role } from "@users/domain/enums/Role";
@@ -17,9 +21,21 @@ import { ResolveRequest } from "@shift-replacements/application/use-cases/Resolv
 import { CreateCompulsoryReplacement } from "@shift-replacements/application/use-cases/CreateCompulsoryReplacement";
 import { AssignCompulsoryCoverage } from "@shift-replacements/application/use-cases/AssignCompulsoryCoverage";
 import { RemoveCoverage } from "@shift-replacements/application/use-cases/RemoveCoverage";
+import { EditRequest } from "@shift-replacements/application/use-cases/EditRequest";
+import { RequestAbsenceForUser } from "@shift-replacements/application/use-cases/RequestAbsenceForUser";
+import { CoverUnclaimedShift } from "@shift-replacements/application/use-cases/CoverUnclaimedShift";
+import {
+  DeleteRequest,
+  DeletedRequest,
+  deletionRecipients,
+} from "@shift-replacements/application/use-cases/DeleteRequest";
 import { PrismaShiftReplacementRepository } from "@shift-replacements/infrastructure/persistence/PrismaShiftReplacementRepository";
 import { PrismaAbsenceReasonRepository } from "@absence-reasons/infrastructure/persistence/PrismaAbsenceReasonRepository";
-import { prismaIsDeactivated } from "@users/infrastructure/persistence/prismaUserStatus";
+import {
+  prismaIsDeactivated,
+  prismaIsAvailable,
+  prismaMailRecipients,
+} from "@users/infrastructure/persistence/prismaUserStatus";
 import { prismaHasSpecialty } from "@users/infrastructure/persistence/prismaHasSpecialty";
 import { getCurrentActor } from "@users/presentation/session";
 import { prisma } from "@shared/infrastructure/prisma/client";
@@ -43,6 +59,8 @@ export interface ShiftDto {
   absenceReasonId: string | null;
   reasonName: string | null;
   observation: string | null;
+  /** Solo en los listados de solicitudes abiertas. */
+  coverageCount?: number;
 }
 
 export interface CoverageDto {
@@ -359,10 +377,13 @@ export async function listOpenBySpecialtyAction(
 
   return {
     ok: true,
-    data: shifts.map((s) => ({
-      ...mapShiftToDto(s),
-      requesterName: nameById.get(s.requesterId) ?? s.requesterId,
-    })),
+    data: await Promise.all(
+      shifts.map(async (s) => ({
+        ...mapShiftToDto(s),
+        requesterName: nameById.get(s.requesterId) ?? s.requesterId,
+        coverageCount: (await repo.listCoverages(s.id)).length,
+      })),
+    ),
   };
 }
 
@@ -378,10 +399,13 @@ export async function listOpenShiftsAction(): Promise<
 
   return {
     ok: true,
-    data: shifts.map((s) => ({
-      ...mapShiftToDto(s),
-      requesterName: nameById.get(s.requesterId) ?? s.requesterId,
-    })),
+    data: await Promise.all(
+      shifts.map(async (s) => ({
+        ...mapShiftToDto(s),
+        requesterName: nameById.get(s.requesterId) ?? s.requesterId,
+        coverageCount: (await repo.listCoverages(s.id)).length,
+      })),
+    ),
   };
 }
 
@@ -599,3 +623,123 @@ export async function countRegisteredReplacementsForRRHHAction(
 
   return { ok: true, data: total };
 }
+
+export async function editRequestAction(input: unknown): Promise<ActionResult<ShiftDto>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = editRequestSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+
+  const uc = new EditRequest(
+    new PrismaShiftReplacementRepository(),
+    prismaHasSpecialty,
+    new PrismaAbsenceReasonRepository(),
+  );
+  const result = await uc.execute({ ...parsed.data, actorId: actor.userId, isActive: actor.isActive });
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true, data: mapShiftToDto(result.value) };
+}
+
+export async function requestAbsenceForAction(input: unknown): Promise<ActionResult<ShiftDto>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = requestAbsenceForSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+
+  const uc = new RequestAbsenceForUser(
+    new PrismaShiftReplacementRepository(),
+    prismaHasSpecialty,
+    new PrismaAbsenceReasonRepository(),
+    prismaIsAvailable,
+  );
+  const result = await uc.execute({
+    ...parsed.data,
+    actorIsCoordinator: actor.role === Role.COORDINATOR,
+  });
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true, data: mapShiftToDto(result.value) };
+}
+
+export async function coverShiftAction(input: unknown): Promise<ActionResult<ShiftDto>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = coverShiftSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+
+  const uc = new CoverUnclaimedShift(
+    new PrismaShiftReplacementRepository(),
+    prismaHasSpecialty,
+    prismaIsAvailable,
+  );
+  const result = await uc.execute({
+    ...parsed.data,
+    actorIsCoordinator: actor.role === Role.COORDINATOR,
+    coordinatorId: actor.userId,
+  });
+  if (!result.isOk) return { ok: false, error: result.error.message };
+  return { ok: true, data: mapShiftToDto(result.value) };
+}
+
+// Un fallo del correo no revierte la eliminación: queda registrado.
+async function notifyDeletion({ shift, coverages }: DeletedRequest, actorId: string) {
+  try {
+    const { sendRequestDeletedEmail } = await import("@/modules/emails/sendEmail");
+    const coordinators = await prisma.user.findMany({
+      where: { role: Role.COORDINATOR, isActive: true },
+      select: { id: true },
+    });
+    const ids = deletionRecipients(
+      shift.requesterId,
+      coverages.map((c) => c.applicantId),
+      coordinators.map((c) => c.id),
+      actorId,
+    );
+    const [recipients, requester, specialty] = await Promise.all([
+      prismaMailRecipients(ids),
+      prisma.user.findUnique({ where: { id: shift.requesterId }, select: { name: true } }),
+      prisma.specialty.findUnique({ where: { id: shift.specialtyId }, select: { name: true } }),
+    ]);
+    // Las horas se guardan en UTC, igual que en `worklistFormat`.
+    const date = shift.requesterStart.toLocaleDateString("es-AR", { timeZone: "UTC" });
+    const time = (d: Date) => d.toISOString().slice(11, 16);
+
+    for (const user of recipients) {
+      await sendRequestDeletedEmail(
+        user.email,
+        user.name,
+        requester?.name ?? "",
+        specialty?.name ?? "",
+        date,
+        time(shift.requesterStart),
+        time(shift.requesterEnd),
+      );
+    }
+  } catch (e) {
+    console.error("No se pudo avisar la eliminación de la solicitud:", e);
+  }
+}
+
+export async function deleteRequestAction(input: unknown): Promise<ActionResult<void>> {
+  const actor = await getCurrentActor();
+  if (!actor) return { ok: false, error: "No autenticado" };
+
+  const parsed = shiftIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Datos inválidos" };
+
+  const uc = new DeleteRequest(new PrismaShiftReplacementRepository());
+  const result = await uc.execute({
+    actorIsCoordinator: actor.role === Role.COORDINATOR,
+    shiftId: parsed.data.shiftId,
+  });
+  if (!result.isOk) return { ok: false, error: result.error.message };
+
+  await notifyDeletion(result.value, actor.userId);
+  return { ok: true };
+}
+

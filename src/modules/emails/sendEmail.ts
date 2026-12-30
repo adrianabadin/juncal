@@ -64,3 +64,20 @@ export async function sendReminderDay(to: string, name: string, specialty: strin
     html,
   });
 }
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export async function sendRequestDeletedEmail(
+  to: string,
+  name: string,
+  requesterName: string,
+  specialty: string,
+  date: string,
+  startTime: string,
+  endTime: string,
+) {
+  const e = escapeHtml;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;color:#0f172a"><h2>Solicitud eliminada</h2><p>Hola <strong>${e(name)}</strong>,</p><p>El coordinador eliminó esta solicitud y sus postulaciones:</p><ul><li><strong>Solicitante:</strong> ${e(requesterName)}</li><li><strong>Especialidad:</strong> ${e(specialty)}</li><li><strong>Fecha:</strong> ${e(date)}</li><li><strong>Horario:</strong> ${e(startTime)} - ${e(endTime)}</li></ul><p>Si la guardia sigue haciendo falta, hay que volver a cargarla.</p><p>Sanatorio Juncal — Gestión de Guardias</p></body></html>`;
+  await send({ to, subject: "Solicitud eliminada — Sanatorio Juncal", html });
+}

@@ -17,6 +17,11 @@ export interface CreateShiftData {
   bajoFactura: boolean;
 }
 
+export type EditShiftData = Omit<
+  CreateShiftData,
+  "requesterId" | "state" | "resolvedById"
+>;
+
 export interface CreateCoverageData {
   shiftReplacementId: string;
   applicantId: string;
@@ -31,6 +36,10 @@ export interface ShiftReplacementRepository {
   save(shift: ShiftReplacement): Promise<ShiftReplacement>;
   listOpenBySpecialty(specialtyId: string): Promise<ShiftReplacement[]>;
   listByState(state: RequestState): Promise<ShiftReplacement[]>;
+  // Ambas operan solo sobre solicitudes abiertas y devuelven null si ya no lo están.
+  // `updateOpenUnclaimed` además exige que no haya ninguna cobertura.
+  updateOpenUnclaimed(id: string, data: EditShiftData): Promise<ShiftReplacement | null>;
+  deleteOpen(id: string): Promise<ShiftCoverage[] | null>;
 
   addCoverage(data: CreateCoverageData): Promise<ShiftCoverage>;
   removeCoverage(coverageId: string): Promise<void>;
