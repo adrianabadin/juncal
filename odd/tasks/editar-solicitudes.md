@@ -9,11 +9,13 @@ Rama feature/editar-solicitudes · entrega ask-on-risk · tests `npx vitest run`
 - Diseño aprobado: docs/superpowers/specs/2026-12-30-editar-solicitudes-design.md
 
 ## Tasks
-- [ ] T1 casos de uso y repositorio (S1-S3, inline)
-- [ ] T2 correo y acciones (S1-S3, inline)
-- [ ] T3 pantallas (S1-S3, inline)
+- [x] T1 casos de uso y repositorio (S1-S3, inline)
+- [x] T2 correo y acciones (S1-S3, inline)
+- [x] T3 pantallas (S1-S3, inline)
 
 ## Log
 - L1 "quiero ahora que un usuario pueda editar sus solicitudes si hay un error. eso se puede hacer hasta que alguien se postule para cubrirla. en dicho  caso si hay un error en la solicitud y se quiere corregir hay que eliminar la postulacion (cosa que puede hacer el cordinador y notificar al postulante y al resto de cordinadores)"
 - L2 (respuesta a la opción A/B/C) "EL CORDINADOR QUITA LA SOLICITUD COMPLETA. ..." (S2, S3)
 - L3 2026-12-30 "APROBAR" el diseño.
+- 2026-12-30 verificación: revisión independiente (4 importantes, corregidos en f348e7f), 362 pruebas, Chrome sobre base aparte: editar, postular, tarjeta detallada, eliminar, cargar a nombre de otro, cubrir desde la lista. Correo desactivado (clave inválida). Menores pendientes: ventana mínima entre lectura y borrado; CoverShiftForm pide la lista por tarjeta y muestra "no hay profesionales" si falla; sin pruebas contra Prisma.
+- Risk: item 1 (borrado de solicitudes), 2 (permisos de acciones nuevas), 3 (lectura de horas sin zona como UTC; reglas de postulación).
