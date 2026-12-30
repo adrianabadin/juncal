@@ -9,6 +9,8 @@ import {
 import type { ShiftDto } from "@shift-replacements/presentation/actions/shiftActions";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import Badge from "@shared/presentation/ui/Badge";
+import EditRequestButton from "@shift-replacements/presentation/components/EditRequestButton";
+import type { AbsenceReasonOption } from "@shift-replacements/presentation/components/absenceMotivoForm";
 import PostulateButton from "@shift-replacements/presentation/components/PostulateButton";
 import { formatShiftDateLabel, formatShiftTime } from "@shift-replacements/presentation/components/worklistFormat";
 
@@ -21,12 +23,16 @@ interface OpenShiftsListProps {
   initialShifts: (ShiftDto & { specialtyName: string })[];
   specialties: SpecialtyOption[];
   currentUserId: string;
+  requestableSpecialties: SpecialtyOption[];
+  reasons: AbsenceReasonOption[];
 }
 
 export default function OpenShiftsList({
   initialShifts,
   specialties,
   currentUserId,
+  requestableSpecialties,
+  reasons,
 }: OpenShiftsListProps) {
   const dispatch = useAppDispatch();
   const { openShifts, selectedSpecialtyId } = useAppSelector((s) => s.worklist);
@@ -42,6 +48,18 @@ export default function OpenShiftsList({
   const specialtyNameById = new Map<string, string>(
     initialShifts.map((s) => [s.specialtyId, s.specialtyName])
   );
+
+  function OwnShiftActions({ id }: { id: string }) {
+    const shift = initialShifts.find((s) => s.id === id);
+    if (!shift) return null;
+    return shift.coverageCount ? (
+      <p className="max-w-xs text-xs text-muted-foreground">
+        Ya hay postulantes: para corregirla, pedile al coordinador que la elimine.
+      </p>
+    ) : (
+      <EditRequestButton shift={shift} specialties={requestableSpecialties} reasons={reasons} />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,6 +113,7 @@ export default function OpenShiftsList({
               </div>
               <div className="flex items-center gap-2">
                 <Badge state={shift.state} />
+                {shift.requesterId === currentUserId && <OwnShiftActions id={shift.id} />}
                 {shift.requesterId !== currentUserId && (
                   <PostulateButton
                     shiftId={shift.id}

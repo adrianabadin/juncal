@@ -14,9 +14,12 @@ import { listActiveAbsenceReasonsAction } from "@absence-reasons/presentation/ac
 import ResolveActions from "@shift-replacements/presentation/components/ResolveActions";
 import AssignCompulsoryButton from "@shift-replacements/presentation/components/AssignCompulsoryButton";
 import ExportExcelButton from "@shift-replacements/presentation/components/ExportExcelButton";
+import ShiftDetail from "@shift-replacements/presentation/components/ShiftDetail";
+import CoverShiftForm from "@shift-replacements/presentation/components/CoverShiftForm";
+import DeleteRequestButton from "@shift-replacements/presentation/components/DeleteRequestButton";
+import LoadRequestButton from "@shift-replacements/presentation/components/LoadRequestButton";
 import Badge from "@shared/presentation/ui/Badge";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
-import { formatShiftDateLabel, formatShiftTime } from "@shift-replacements/presentation/components/worklistFormat";
 
 export default async function CoordinatorPage() {
   const actor = await getCurrentActor();
@@ -46,26 +49,20 @@ export default async function CoordinatorPage() {
 
   const specialtyNameById = new Map(specialties.map((s) => [s.id, s.name]));
 
+  const unclaimedShifts = openShifts.filter((s) => !s.coverageCount);
+  const specialtyName = (id: string) => specialtyNameById.get(id) ?? id;
+
   function ShiftRow({ shift }: { shift: PostulatedShiftDto }) {
     return (
-      <li className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium text-slate-900">
-            {formatShiftDateLabel(shift.requesterStart)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Solicitante: {shift.requesterName} ·{" "}
-            Especialidad: {specialtyNameById.get(shift.specialtyId) ?? shift.specialtyId}{" "}
-            · Módulo: {shift.moduleHours}h
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {formatShiftTime(shift.requesterStart)} – {formatShiftTime(shift.requesterEnd)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
+        <ShiftDetail shift={shift} specialtyName={specialtyName(shift.specialtyId)} />
+        <div className="flex flex-col items-start gap-2 sm:items-end">
           <Badge state={shift.state as RequestState} />
           {shift.state === RequestState.OPEN && (
-            <ResolveActions shiftId={shift.id} />
+            <>
+              <ResolveActions shiftId={shift.id} />
+              <DeleteRequestButton shiftId={shift.id} />
+            </>
           )}
         </div>
       </li>
@@ -85,6 +82,7 @@ export default async function CoordinatorPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <LoadRequestButton specialties={specialties} reasons={reasons} />
           <AssignCompulsoryButton
             specialties={specialties}
             openShifts={openShifts.map((s) => ({
@@ -114,6 +112,31 @@ export default async function CoordinatorPage() {
           <ul className="w-full divide-y divide-slate-200">
             {postulatedShifts.map((shift) => (
               <ShiftRow key={shift.id} shift={shift} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-lg font-semibold text-brand-700">
+          Solicitudes sin postulantes
+        </h2>
+        {unclaimedShifts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No hay solicitudes sin postulantes.</p>
+        ) : (
+          <ul className="w-full divide-y divide-slate-200">
+            {unclaimedShifts.map((shift) => (
+              <li key={shift.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+                <ShiftDetail shift={shift} specialtyName={specialtyName(shift.specialtyId)} />
+                <div className="flex flex-wrap items-start gap-3">
+                  <CoverShiftForm
+                    shiftId={shift.id}
+                    specialtyId={shift.specialtyId}
+                    requesterId={shift.requesterId}
+                  />
+                  <DeleteRequestButton shiftId={shift.id} />
+                </div>
+              </li>
             ))}
           </ul>
         )}

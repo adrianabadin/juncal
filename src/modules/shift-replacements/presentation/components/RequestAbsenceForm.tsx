@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { requestAbsenceAction } from "@shift-replacements/presentation/actions/shiftActions";
+import {
+  editRequestAction,
+  requestAbsenceAction,
+  requestAbsenceForAction,
+} from "@shift-replacements/presentation/actions/shiftActions";
+import {
+  listUsersBySpecialtyAction,
+  UserOptionDto,
+} from "@users/presentation/actions/userAdminActions";
 import {
   AbsenceReasonOption,
   absenceFormDefaults,
@@ -22,6 +30,7 @@ import Button from "@shared/presentation/ui/Button";
 // non-numeric input. This field only assists autocomplete of requesterEnd;
 // server-side validation (requestAbsenceSchema) enforces the allowed values.
 const formSchema = z.object({
+  requesterId: z.string().optional(),
   specialtyId: z.string().min(1, "Requerido"),
   moduleHours: z.coerce.number(),
   requesterStart: z.string().min(1, "Requerido"),
@@ -40,9 +49,25 @@ interface SpecialtyOption {
   name: string;
 }
 
+export interface EditableShift {
+  id: string;
+  specialtyId: string;
+  moduleHours: number;
+  requesterStart: string;
+  requesterEnd: string;
+  absenceReasonId: string | null;
+  observation: string | null;
+  bajoFactura: boolean;
+}
+
 interface RequestAbsenceFormProps {
   specialties: SpecialtyOption[];
   reasons: AbsenceReasonOption[];
+  /** Edita esta solicitud en vez de crear una. */
+  shift?: EditableShift;
+  /** El coordinador carga la solicitud de otro profesional. */
+  onBehalf?: boolean;
+  onDone?: () => void;
 }
 
 const selectClass = (hasError: boolean): string =>
@@ -55,6 +80,9 @@ const selectClass = (hasError: boolean): string =>
 export default function RequestAbsenceForm({
   specialties,
   reasons,
+  shift,
+  onBehalf = false,
+  onDone,
 }: RequestAbsenceFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -69,12 +97,25 @@ export default function RequestAbsenceForm({
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      moduleHours: 12,
-      absenceReasonId: "",
-      observation: "",
-      bajoFactura: absenceFormDefaults.bajoFactura,
-    },
+    defaultValues: shift
+      ? {
+          specialtyId: shift.specialtyId,
+          // Un turno "hueco" puede tener otro módulo: se ofrece 12.
+          moduleHours: [6, 12, 24].includes(shift.moduleHours) ? shift.moduleHours : 12,
+          // Las horas se guardan y se muestran en UTC.
+          requesterStart: shift.requesterStart.slice(0, 16),
+          requesterEnd: shift.requesterEnd.slice(0, 16),
+          absenceReasonId: shift.absenceReasonId ?? "",
+          observation: shift.observation ?? "",
+          bajoFactura: shift.bajoFactura,
+        }
+      : {
+          requesterId: "",
+          moduleHours: 12,
+          absenceReasonId: "",
+          observation: "",
+          bajoFactura: absenceFormDefaults.bajoFactura,
+        },
   });
 
   const selectableReasons = visibleAbsenceReasons(reasons);
@@ -85,9 +126,33 @@ export default function RequestAbsenceForm({
   const selectedReasonName = resolveAbsenceReasonName(reasons, absenceReasonId);
   const showObservation = isCustomReason(selectedReasonName, reasons);
   const userEditedEnd = useRef(false);
+  const specialtyId = useWatch({ control, name: "specialtyId" });
+  const [professionals, setProfessionals] = useState<UserOptionDto[]>([]);
+  // Al editar no se recalcula la salida mientras no cambien entrada ni módulo.
+  const initialTiming = useRef(
+    shift
+      ? `${shift.requesterStart.slice(0, 16)}|${[6, 12, 24].includes(shift.moduleHours) ? shift.moduleHours : 12}`
+      : null,
+  );
+
+  useEffect(() => {
+    if (!onBehalf) return;
+    let active = true;
+    setValue("requesterId", "");
+    setProfessionals([]);
+    if (!specialtyId) return;
+    listUsersBySpecialtyAction(specialtyId).then((res) => {
+      if (active) setProfessionals(res.ok ? (res.data ?? []) : []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [onBehalf, specialtyId, setValue]);
 
   useEffect(() => {
     if (!requesterStart || !moduleHours || userEditedEnd.current) return;
+    if (`${requesterStart}|${moduleHours}` === initialTiming.current) return;
+    initialTiming.current = null;
     const start = new Date(requesterStart);
     if (isNaN(start.getTime())) return;
     start.setHours(start.getHours() + Number(moduleHours));
@@ -104,25 +169,39 @@ export default function RequestAbsenceForm({
       return;
     }
 
-    const result = await requestAbsenceAction({
+    if (onBehalf && !data.requesterId) {
+      setError("requesterId", { message: "Seleccione un profesional" });
+      return;
+    }
+
+    const input = {
       ...data,
       isDefault: !custom,
       observation: custom ? data.observation : null,
-    });
+    };
+    const result = shift
+      ? await editRequestAction({ ...input, shiftId: shift.id })
+      : onBehalf
+        ? await requestAbsenceForAction(input)
+        : await requestAbsenceAction(input);
     if (!result.ok) {
       setError("root", { message: result.error });
       toast(result.error, "error");
       return;
     }
     userEditedEnd.current = false;
-    reset({
-      moduleHours: 12,
-      absenceReasonId: "",
-      observation: "",
-      bajoFactura: absenceFormDefaults.bajoFactura,
-    });
+    if (!shift)
+      reset({
+        specialtyId: "",
+        requesterId: "",
+        moduleHours: 12,
+        absenceReasonId: "",
+        observation: "",
+        bajoFactura: absenceFormDefaults.bajoFactura,
+      });
     router.refresh();
-    toast("Solicitud de ausencia creada", "success");
+    toast(shift ? "Solicitud actualizada" : "Solicitud de ausencia creada", "success");
+    onDone?.();
   }
 
   return (
@@ -157,6 +236,35 @@ export default function RequestAbsenceForm({
           </p>
         )}
       </div>
+
+      {onBehalf && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="requesterId" className="text-sm font-medium text-brand-800">
+            Profesional ausente
+          </label>
+          <select
+            id="requesterId"
+            disabled={professionals.length === 0}
+            aria-invalid={errors.requesterId ? true : undefined}
+            className={selectClass(Boolean(errors.requesterId))}
+            {...register("requesterId")}
+          >
+            <option value="">
+              {specialtyId ? "Seleccioná al profesional" : "Elegí primero la especialidad"}
+            </option>
+            {professionals.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.email})
+              </option>
+            ))}
+          </select>
+          {errors.requesterId && (
+            <p role="alert" className="mt-1 text-sm text-red-600">
+              {errors.requesterId.message}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <label
@@ -268,7 +376,7 @@ export default function RequestAbsenceForm({
         </p>
       )}
       <Button type="submit" isLoading={isSubmitting}>
-        Solicitar ausencia
+        {shift ? "Guardar cambios" : onBehalf ? "Cargar solicitud" : "Solicitar ausencia"}
       </Button>
     </form>
   );

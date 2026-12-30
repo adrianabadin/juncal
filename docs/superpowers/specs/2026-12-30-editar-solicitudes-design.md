@@ -17,7 +17,8 @@ y que el coordinador pueda cubrir las solicitudes que nadie tomó.
 4. **Cubrir**: lista de solicitudes sin postulantes con desplegable de profesionales activos de la
    especialidad (sin el solicitante) y botón "Cubrir". Cubre el turno completo, queda aprobada y avisa
    por correo a los dos. La cobertura parcial sigue en la ventana actual.
-5. Las pendientes de resolución muestran quién se postuló.
+5. Vista detallada en la tarjeta (pedido agregado el 2026-12-30): solicitante, especialidad, horario,
+   módulo, motivo, observación, bajo factura, quién cubre cada tramo y horas sin cubrir.
 
 ## Enfoques
 El usuario eligió que ante postulantes se elimine la solicitud completa (descartados: estado

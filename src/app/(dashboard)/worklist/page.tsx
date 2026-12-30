@@ -73,6 +73,8 @@ export default async function WorklistPage() {
           initialShifts={allOpenShifts}
           specialties={specialties}
           currentUserId={actor.userId}
+          requestableSpecialties={requestableSpecialties}
+          reasons={reasons}
         />
       </section>
     </div>

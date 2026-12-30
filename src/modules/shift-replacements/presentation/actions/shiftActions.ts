@@ -327,6 +327,7 @@ async function toPostulatedDtos<T extends RepoShift>(
   shifts: T[],
 ): Promise<PostulatedShiftDto[]> {
   const result: PostulatedShiftDto[] = [];
+  const reasonById = await resolveReasonNames(shifts);
   for (const shift of shifts) {
     const coverages = await repo.listCoverages(shift.id);
     const userIds = [shift.requesterId, ...coverages.map((c) => c.applicantId)];
@@ -341,6 +342,7 @@ async function toPostulatedDtos<T extends RepoShift>(
 
     result.push({
       ...mapShiftToDto(shift),
+      reasonName: reasonById.get(shift.absenceReasonId ?? "") ?? null,
       requesterName: nameById.get(shift.requesterId) ?? shift.requesterId,
       coverages: coverages.map((c) => ({
         id: c.id,
@@ -396,6 +398,7 @@ export async function listOpenShiftsAction(): Promise<
   const repo = new PrismaShiftReplacementRepository();
   const shifts = await repo.listByState(RequestState.OPEN);
   const nameById = await resolveRequesterNames(shifts);
+  const reasonById = await resolveReasonNames(shifts);
 
   return {
     ok: true,
@@ -403,6 +406,7 @@ export async function listOpenShiftsAction(): Promise<
       shifts.map(async (s) => ({
         ...mapShiftToDto(s),
         requesterName: nameById.get(s.requesterId) ?? s.requesterId,
+        reasonName: reasonById.get(s.absenceReasonId ?? "") ?? null,
         coverageCount: (await repo.listCoverages(s.id)).length,
       })),
     ),
@@ -420,41 +424,10 @@ export async function listPostulatedAction(): Promise<
   const repo = new PrismaShiftReplacementRepository();
   const shifts = await repo.listByState(RequestState.OPEN);
 
+  const all = await toPostulatedDtos(repo, shifts);
+
   // Only shifts that have at least one coverage
-  const shiftsNeedingResolution: PostulatedShiftDto[] = [];
-  for (const shift of shifts) {
-    const coverages = await repo.listCoverages(shift.id);
-    if (coverages.length > 0) {
-      const userIds = [
-        shift.requesterId,
-        ...coverages.map((c) => c.applicantId),
-      ];
-      const users =
-        userIds.length > 0
-          ? await prisma.user.findMany({
-              where: { id: { in: [...new Set(userIds)] } },
-              select: { id: true, name: true },
-            })
-          : [];
-      const nameById = new Map(users.map((u) => [u.id, u.name]));
-
-      shiftsNeedingResolution.push({
-        ...mapShiftToDto(shift),
-        requesterName: nameById.get(shift.requesterId) ?? shift.requesterId,
-        coverages: coverages.map((c) => ({
-          id: c.id,
-          shiftReplacementId: c.shiftReplacementId,
-          applicantId: c.applicantId,
-          applicantName: nameById.get(c.applicantId) ?? c.applicantId,
-          start: c.start.toISOString(),
-          end: c.end.toISOString(),
-          origin: c.origin,
-        })),
-      });
-    }
-  }
-
-  return { ok: true, data: shiftsNeedingResolution };
+  return { ok: true, data: all.filter((s) => s.coverages.length > 0) };
 }
 
 export async function listConfirmedShiftsAction(): Promise<

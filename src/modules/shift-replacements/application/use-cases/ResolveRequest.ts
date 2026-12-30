@@ -1,6 +1,7 @@
 import { Result, ok, err } from "@shared/domain/Result";
 import { DomainError } from "@shared/domain/DomainError";
 import { ShiftReplacement } from "@shift-replacements/domain/entities/ShiftReplacement";
+import { uncoveredGaps } from "@shift-replacements/domain/uncoveredGaps";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
 import { ShiftReplacementRepository } from "@shift-replacements/domain/ports/ShiftReplacementRepository";
 
@@ -52,23 +53,7 @@ export class ResolveRequest {
     const coverages = await this.repo.listCoverages(confirmed.id);
     if (coverages.length === 0) return;
 
-    const sorted = [...coverages].sort((a, b) => a.start.getTime() - b.start.getTime());
-    const gaps: { start: Date; end: Date }[] = [];
-
-    if (sorted[0].start > confirmed.requesterStart) {
-      gaps.push({ start: confirmed.requesterStart, end: sorted[0].start });
-    }
-
-    for (let i = 0; i < sorted.length - 1; i++) {
-      if (sorted[i].end < sorted[i + 1].start) {
-        gaps.push({ start: sorted[i].end, end: sorted[i + 1].start });
-      }
-    }
-
-    const last = sorted[sorted.length - 1];
-    if (last.end < confirmed.requesterEnd) {
-      gaps.push({ start: last.end, end: confirmed.requesterEnd });
-    }
+    const gaps = uncoveredGaps(confirmed.requesterStart, confirmed.requesterEnd, coverages);
 
     for (const gap of gaps) {
       const durationMs = gap.end.getTime() - gap.start.getTime();

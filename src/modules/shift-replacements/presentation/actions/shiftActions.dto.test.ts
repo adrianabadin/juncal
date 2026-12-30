@@ -36,7 +36,7 @@ vi.mock("@users/infrastructure/persistence/prismaHasSpecialty", () => ({
 }));
 
 vi.mock("@shared/infrastructure/prisma/client", () => ({
-  prisma: { user: { findMany } },
+  prisma: { user: { findMany }, absenceReason: { findMany: vi.fn(async () => []) } },
 }));
 
 import { listConfirmedShiftsAction } from "@shift-replacements/presentation/actions/shiftActions";

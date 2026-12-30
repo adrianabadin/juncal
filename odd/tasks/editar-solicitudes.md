@@ -5,6 +5,7 @@ Rama feature/editar-solicitudes · entrega ask-on-risk · tests `npx vitest run`
 - S1 "que un usuario pueda editar sus solicitudes si hay un error. eso se puede hacer hasta que alguien se postule para cubrirla"
 - S2 "EL CORDINADOR QUITA LA SOLICITUD COMPLETA. EL USUARIO O EL COORDINADOR DEBEN VOLVER A CARGARLA"; "notificar al postulante y al resto de cordinadores"
 - S3 "QUIERO QUE EL CORDINADOR PUEDA COMPLETAR CCOMPULSIVAMENTE SOLICITUDES QUE NO TENGAN POSTULANTES ELIJIENDO DESDE UN DESPLEGABLE QUIEN CUBRE LA SOLICITUD"
+- S4 "UNA VISTA DETALLADA EN GESTION DE REEMPLAZOS DONDE EL COORDINADOR PUEDA VER QUIEN SOLICITA Y COMO SE CUBRE ANTES DE CONFIRMAR. O RECHAZAR ... 2 OPCIONES QUE HAYA UN VOTON DE VER DETALLES O QUE LA INFORMACION COMPLETA ESTE EN EL CARD" (elegido: en el card)
 - Diseño aprobado: docs/superpowers/specs/2026-12-30-editar-solicitudes-design.md
 
 ## Tasks
