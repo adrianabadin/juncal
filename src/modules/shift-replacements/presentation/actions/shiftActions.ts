@@ -611,7 +611,12 @@ export async function editRequestAction(input: unknown): Promise<ActionResult<Sh
     prismaHasSpecialty,
     new PrismaAbsenceReasonRepository(),
   );
-  const result = await uc.execute({ ...parsed.data, actorId: actor.userId, isActive: actor.isActive });
+  const result = await uc.execute({
+    ...parsed.data,
+    actorId: actor.userId,
+    actorIsCoordinator: actor.role === Role.COORDINATOR,
+    isActive: actor.isActive,
+  });
   if (!result.isOk) return { ok: false, error: result.error.message };
   return { ok: true, data: mapShiftToDto(result.value) };
 }

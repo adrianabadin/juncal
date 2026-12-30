@@ -17,6 +17,7 @@ import ExportExcelButton from "@shift-replacements/presentation/components/Expor
 import ShiftDetail from "@shift-replacements/presentation/components/ShiftDetail";
 import CoverShiftForm from "@shift-replacements/presentation/components/CoverShiftForm";
 import DeleteRequestButton from "@shift-replacements/presentation/components/DeleteRequestButton";
+import EditRequestButton from "@shift-replacements/presentation/components/EditRequestButton";
 import LoadRequestButton from "@shift-replacements/presentation/components/LoadRequestButton";
 import Badge from "@shared/presentation/ui/Badge";
 import { RequestState } from "@shift-replacements/domain/enums/RequestState";
@@ -134,6 +135,7 @@ export default async function CoordinatorPage() {
                     specialtyId={shift.specialtyId}
                     requesterId={shift.requesterId}
                   />
+                  <EditRequestButton shift={shift} specialties={specialties} reasons={reasons} />
                   <DeleteRequestButton shiftId={shift.id} />
                 </div>
               </li>

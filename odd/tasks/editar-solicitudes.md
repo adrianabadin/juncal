@@ -18,4 +18,5 @@ Rama feature/editar-solicitudes · entrega ask-on-risk · tests `npx vitest run`
 - L2 (respuesta a la opción A/B/C) "EL CORDINADOR QUITA LA SOLICITUD COMPLETA. ..." (S2, S3)
 - L3 2026-12-30 "APROBAR" el diseño.
 - 2026-12-30 verificación: revisión independiente (4 importantes, corregidos en f348e7f), 362 pruebas, Chrome sobre base aparte: editar, postular, tarjeta detallada, eliminar, cargar a nombre de otro, cubrir desde la lista. Correo desactivado (clave inválida). Menores pendientes: ventana mínima entre lectura y borrado; CoverShiftForm pide la lista por tarjeta y muestra "no hay profesionales" si falla; sin pruebas contra Prisma.
+- L4 2026-12-30 "el cordinador tambien tiene que poder editarlas" (S5: el coordinador edita cualquier solicitud abierta sin postulantes).
 - Risk: item 1 (borrado de solicitudes), 2 (permisos de acciones nuevas), 3 (lectura de horas sin zona como UTC; reglas de postulación).

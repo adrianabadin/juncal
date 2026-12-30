@@ -51,7 +51,7 @@ describe("editar solicitud", () => {
 
   it.each([
     ["REQUEST_HAS_COVERAGES", async () => { await claim(); return {}; }],
-    ["FORBIDDEN", async () => ({ actorId: "otro" })],
+    ["FORBIDDEN", async () => ({ actorId: "otro", actorIsCoordinator: false })],
     ["SHIFT_NOT_FOUND", async () => ({ shiftId: "nada" })],
     ["INACTIVE_USER", async () => ({ isActive: false })],
     ["INVALID_MODULE", async () => ({ moduleHours: 7 })],
@@ -62,6 +62,23 @@ describe("editar solicitud", () => {
     const r = await edit(await setup());
     expect(!r.isOk && r.error.code).toBe(code);
     expect((await repo.findById(shiftId))!.requesterStart).toEqual(at(8));
+  });
+
+  it("el coordinador edita la de otro, validando la especialidad del solicitante", async () => {
+    const asked: string[] = [];
+    const uc = new EditRequest(repo, async (userId) => (asked.push(userId), true), reasons);
+    const r = await uc.execute({
+      actorId: "c", actorIsCoordinator: true, isActive: true, shiftId, specialtyId: "s", moduleHours: 6,
+      requesterStart: at(10), requesterEnd: at(16), absenceReasonId: reasonId, observation: null, bajoFactura: false,
+    });
+    expect(r.isOk && [r.value.requesterId, r.value.moduleHours]).toEqual(["a", 6]);
+    expect(asked).toEqual(["a"]);
+  });
+
+  it("el coordinador tampoco edita con postulantes", async () => {
+    await claim();
+    const r = await edit({ actorId: "c", actorIsCoordinator: true });
+    expect(!r.isOk && r.error.message).toBe("Ya hay postulantes: hay que eliminar la solicitud y volver a cargarla");
   });
 
   it("rechaza una solicitud cerrada", async () => {

@@ -25,21 +25,26 @@ interface OpenShiftsListProps {
   currentUserId: string;
   requestableSpecialties: SpecialtyOption[];
   reasons: AbsenceReasonOption[];
+  isCoordinator: boolean;
 }
 
-function OwnShiftActions({
+function EditShiftActions({
   shift,
   specialties,
   reasons,
+  isCoordinator,
 }: {
   shift?: ShiftDto;
   specialties: SpecialtyOption[];
   reasons: AbsenceReasonOption[];
+  isCoordinator: boolean;
 }) {
   if (!shift) return null;
   return shift.coverageCount ? (
     <p className="max-w-xs text-xs text-muted-foreground">
-      Ya hay postulantes: para corregirla, pedile al coordinador que la elimine.
+      {isCoordinator
+        ? "Ya hay postulantes: para corregirla, eliminala desde Gestión de Reemplazos."
+        : "Ya hay postulantes: para corregirla, pedile al coordinador que la elimine."}
     </p>
   ) : (
     <EditRequestButton shift={shift} specialties={specialties} reasons={reasons} />
@@ -52,6 +57,7 @@ export default function OpenShiftsList({
   currentUserId,
   requestableSpecialties,
   reasons,
+  isCoordinator,
 }: OpenShiftsListProps) {
   const dispatch = useAppDispatch();
   const { openShifts, selectedSpecialtyId } = useAppSelector((s) => s.worklist);
@@ -120,11 +126,13 @@ export default function OpenShiftsList({
               </div>
               <div className="flex items-center gap-2">
                 <Badge state={shift.state} />
-                {shift.requesterId === currentUserId && (
-                  <OwnShiftActions
+                {(isCoordinator || shift.requesterId === currentUserId) && (
+                  <EditShiftActions
                     shift={initialShifts.find((s) => s.id === shift.id)}
-                    specialties={requestableSpecialties}
+                    // El coordinador edita las de otros: el servidor valida la especialidad.
+                    specialties={isCoordinator ? specialties : requestableSpecialties}
                     reasons={reasons}
+                    isCoordinator={isCoordinator}
                   />
                 )}
                 {shift.requesterId !== currentUserId && (

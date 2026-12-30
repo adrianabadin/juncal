@@ -13,15 +13,18 @@ import {
 export type EditRequestCommand = Omit<RequestAbsenceCommand, "requesterId"> & {
   actorId: string;
   shiftId: string;
+  actorIsCoordinator?: boolean;
 };
 
-const claimed = () =>
+const claimed = (actorIsCoordinator?: boolean) =>
   new DomainError(
     "REQUEST_HAS_COVERAGES",
-    "Ya hay postulantes: pedile al coordinador que elimine la solicitud",
+    actorIsCoordinator
+      ? "Ya hay postulantes: hay que eliminar la solicitud y volver a cargarla"
+      : "Ya hay postulantes: pedile al coordinador que elimine la solicitud",
   );
 
-// El solicitante corrige su propia solicitud mientras nadie se haya postulado.
+// El solicitante (o el coordinador) corrige una solicitud mientras nadie se haya postulado.
 export class EditRequest {
   constructor(
     private readonly repo: ShiftReplacementRepository,
@@ -35,18 +38,18 @@ export class EditRequest {
 
     const shift = await this.repo.findById(cmd.shiftId);
     if (!shift) return err(new DomainError("SHIFT_NOT_FOUND", "Solicitud inexistente"));
-    if (shift.requesterId !== cmd.actorId)
+    if (shift.requesterId !== cmd.actorId && !cmd.actorIsCoordinator)
       return err(new DomainError("FORBIDDEN", "Solo podés editar tus solicitudes"));
     if (!shift.isOpen)
       return err(new DomainError("SHIFT_NOT_OPEN", "La solicitud ya está cerrada"));
-    if ((await this.repo.listCoverages(shift.id)).length > 0) return err(claimed());
+    if ((await this.repo.listCoverages(shift.id)).length > 0) return err(claimed(cmd.actorIsCoordinator));
 
     if (!isShiftModule(cmd.moduleHours) && cmd.moduleHours !== shift.moduleHours)
       return err(new DomainError("INVALID_MODULE", "El módulo debe ser de 6, 12 o 24 horas"));
     if (cmd.requesterEnd <= cmd.requesterStart)
       return err(new DomainError("INVALID_WINDOW", "La salida debe ser posterior a la entrada"));
-    if (!(await this.hasSpecialty(cmd.actorId, cmd.specialtyId)))
-      return err(new DomainError("SPECIALTY_NOT_OWNED", "No tenés esa especialidad asignada"));
+    if (!(await this.hasSpecialty(shift.requesterId, cmd.specialtyId)))
+      return err(new DomainError("SPECIALTY_NOT_OWNED", cmd.actorIsCoordinator ? "El profesional no tiene esa especialidad" : "No tenés esa especialidad asignada"));
 
     const motivo = await resolveMotivo(this.reasons, cmd.absenceReasonId, cmd.observation);
     if (!motivo.isOk) return err(motivo.error);
@@ -61,6 +64,6 @@ export class EditRequest {
       observation: motivo.value.observation,
       bajoFactura: cmd.bajoFactura,
     });
-    return updated ? ok(updated) : err(claimed());
+    return updated ? ok(updated) : err(claimed(cmd.actorIsCoordinator));
   }
 }

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentActor } from "@users/presentation/session";
+import { Role } from "@users/domain/enums/Role";
 import { listSpecialtiesAction } from "@specialties/presentation/actions/specialtyActions";
 import { listOpenBySpecialtyAction } from "@shift-replacements/presentation/actions/shiftActions";
 import { listActiveAbsenceReasonsAction } from "@absence-reasons/presentation/actions/absenceReasonActions";
@@ -75,6 +76,7 @@ export default async function WorklistPage() {
           currentUserId={actor.userId}
           requestableSpecialties={requestableSpecialties}
           reasons={reasons}
+          isCoordinator={actor.role === Role.COORDINATOR}
         />
       </section>
     </div>
